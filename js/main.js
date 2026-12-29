@@ -79,7 +79,7 @@ async function start() {
   }
 
   /* ---------- state ---------- */
-  const st = { mode: 'society', hour: 16.5, month: 11, day: 29, today: true, auto: true, phase: null, play: false, labels: true, path: true, fx: true, air: false, power: 'balanced', sound: true, bare: false, flyWorks: false, rain: false, rainK: 0, hl: true };
+  const st = { mode: 'society', hour: 16.5, month: 11, day: 29, today: true, auto: true, phase: null, play: false, labels: true, path: true, fx: true, air: false, power: 'balanced', sound: true, bare: false, flyWorks: false, rain: false, rainK: 0, hl: true, amb: true, tips: true };
   const flatCenter = F(22, 0, 13.6), siteCenter = S(68, 70, 150);
   const VIEWS = {
     society: { target: siteCenter, off: [128, 78, 124], fov: 42, near: 2, min: 30, max: 620 },
@@ -495,6 +495,10 @@ async function start() {
     camTween = tween({ dur: still ? 0.01 : 1.1, update: t => { walk.pos.lerpVectors(p0, to, t); walk.yaw = lerp(y0, y1, t); walk.pitch = lerp(walk.pitch, -0.06, t); } });
   }
 
+  let tipT = 0;
+  const setTips = on => { st.tips = on; $('#hintBox').hidden = !on; $('#helpBtn').setAttribute('aria-pressed', on); };
+  $('#hintClose').addEventListener('click', () => setTips(false)); $('#helpBtn').addEventListener('click', () => setTips(!st.tips));
+
   /* ---------- the lift: call it, walk in, press a floor, walk out ---------- */
   const CAB_X = 7.5, liftLocal = () => {
     if (st.mode !== 'walk') return { lvl: null, x: 0, dz: 0 };
@@ -503,7 +507,7 @@ async function start() {
   };
   lift = liftSystem({ G: GR.cabin, 11: flat.userData.cabin }, {
     local: liftLocal, sfx: SFX, relight, kick: () => kick(2),
-    say: html => { $('#hint').innerHTML = html; },
+    say: html => { $('#hint').innerHTML = html; if (!st.tips) { $('#hintBox').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => { if (!st.tips) $('#hintBox').hidden = true; }, 5000); } },
     shake(a, o) { walk.shake = a; walk.lurch = o; },
     // same spot, same heading, other cabin: with the doors shut the two are indistinguishable
     swap(lvl) {
@@ -534,6 +538,7 @@ async function start() {
       else { showRoom(r); const c = F((r.r[0] + r.r[2]) / 2, 0.5, (r.r[1] + r.r[3]) / 2), t0 = orbit.target.clone(), d = camera.position.clone().sub(orbit.target); cancelTween(camTween); camTween = tween({ dur: still ? 0.01 : 0.8, update: t => { orbit.target.lerpVectors(t0, c, t); camera.position.copy(orbit.target).add(d); } }); }
     });
   }
+  { const b = document.createElement('button'); b.textContent = '11th-floor lobby'; roomsNav.appendChild(b); b.addEventListener('click', () => gotoRoom({ view: [GR.liftFlat.x, GR.liftFlat.z, GR.liftFlat.yaw] })); }
   const sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = 'Ground'; roomsNav.appendChild(sep);
   for (const sp of GR.spots) { const b = document.createElement('button'); b.textContent = sp.name; roomsNav.appendChild(b); b.addEventListener('click', () => gotoSpot(sp)); }
   $('#cardClose').addEventListener('click', () => { $('#card').hidden = true; });
@@ -558,11 +563,12 @@ async function start() {
     soundscape();
   });
   toggle('#labelsBtn', 'labels');
+  toggle('#ambBtn', 'amb', on => SFX.setAmbience(on));
   toggle('#hlBtn', 'hl', on => { if (!on) { setHover(null); tip.style.display = 'none'; } kick(2); });
   toggle('#flyBtn', 'flyWorks', on => { site.userData.fly.set(!on); flyLabel.textContent = on ? 'Flyover under construction' : 'Flyover'; IA.dirty = true; touch(); });
   toggle('#pathBtn', 'path', on => { pathG.visible = on && st.mode !== 'walk'; });
   function setPower(p) {
-    const P = POWER[p]; st.power = p; st.fx = P.fx && !!composer;
+    const P = POWER[p]; st.power = p; st.fx = P.fx && !!composer; if (warmHook) warmHook(400);
     document.querySelectorAll('#power [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
     $('#powerNote').textContent = P.note;
     renderer.setPixelRatio(fitDpr(P));
@@ -625,16 +631,17 @@ async function start() {
     else if (d.kind === 'fridge') SFX.one(d.on ? 'fridgeOpen' : 'fridgeClose', o);
     else if (ONCE[d.kind] && d.on) SFX.one(ONCE[d.kind], o);
     else if (now - lastClick > 90 && (d.kind === 'light' || d.kind === 'fan' || d.kind === 'exhaust' || !d.on)) { lastClick = now; SFX.one(d.on ? 'switchOn' : 'switchOff', o); }
-    if (LOOPS[d.kind]) SFX.loop(d.id, LOOPS[d.kind], d.on, o, d.kind === 'fridge' || d.kind === 'exhaust' ? 0.5 : 1);
+    if (LOOPS[d.kind]) SFX.loop(d.id, LOOPS[d.kind], d.on, o, d.kind === 'fridge' || d.kind === 'exhaust' ? 0.5 : d.kind === 'tv' ? 2.6 : 1);
   });
   const lastBus = {};
   BUS.on((type, e) => {
-    touch(); const now = performance.now(); if (type !== 'motor' && now - (lastBus[type] || 0) < 120) return; lastBus[type] = now;
+    touch(); const now = performance.now(); if (type !== 'motor' && type !== 'chime' && now - (lastBus[type] || 0) < 120) return; lastBus[type] = now;
     if (type === 'door') SFX.one(e.open ? 'doorOpen' : 'doorClose', e.obj);
     else if (type === 'slide') SFX.one(e.open ? 'slideOpen' : 'slideClose', e.obj);
     else if (type === 'curtain') SFX.one('curtain', e.obj);
     else if (type === 'wardrobe') SFX.one('wardrobe', e.obj);
     else if (type === 'motor') SFX.loop('deskMotor', 'lift', !e.done, e.obj, 0.4);
+    else if (type === 'chime') SFX.one(e.kind, e.obj);
     soundscape();
   });
   // the outdoor bed: louder outside, and inside only as far as windows are open
@@ -669,11 +676,12 @@ async function start() {
       if (!o.isMesh || !m || !m.isMeshStandardMaterial || outdoor.has(m) || m.userData.outdoor) return;
       m.envMap = rt.texture; m.envMapIntensity = glossK.get(m) || 0.72;
     });
+    if (!probeEnv && warmHook) warmHook(600);           // the first reflection map changes every interior shader
     if (probeEnv) probeEnv.dispose();
     probeEnv = rt; kick(2);
   }
   const homeLights = []; flat.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.always) homeLights.push(o); });
-  let lightsLive = true;
+  let lightsLive = true, warmHook = null;
   function cullLights() {
     let any = false; for (const id in DEV) if (DEV[id].on || DEV[id].k > 0.002) { any = true; break; }
     if (any === lightsLive) return; lightsLive = any;
@@ -746,15 +754,35 @@ async function start() {
     refreshHover(); updateLabels(); SFX.listener(camera);
     if (st.fx && composer) composer.render(dt); else renderer.render(scene, camera);
   }
-  // build both shader sets (home lights on, and off) behind the loading screen so the first switch does not stall
-  try { for (const l of homeLights) l.visible = false; renderer.compile(scene, camera); for (const l of homeLights) l.visible = true; renderer.compile(scene, camera); } catch (e) { /* compile is only a warm-up */ }
+  // Every material needs two shader builds: home lights counted, and not. Building one on demand freezes the page for
+  // seconds (the first light or screen you switch on; the first look out from a balcony). So build both ahead of time,
+  // and again whenever textures, models or the room reflections arrive and change what the shaders must contain.
+  let warmT = 0, warmBusy = false;
+  async function warm() {
+    if (warmBusy) { warmSoon(); return; } warmBusy = true;
+    try {
+      // Shaders differ by where they draw: the effects pipeline draws into an off-screen target (no tone mapping there),
+      // so the warm-up must be done with that same target bound or it builds variants that are never used.
+      const jobs = [], prev = renderer.getRenderTarget(), target = st.fx && composer ? composer.readBuffer : null;
+      renderer.setRenderTarget(target);
+      for (const state of [!lightsLive, lightsLive]) { for (const l of homeLights) l.visible = state; jobs.push(renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null)); }
+      renderer.setRenderTarget(prev);
+      for (const l of homeLights) l.visible = lightsLive;
+      await Promise.all(jobs);
+    } catch (e) { /* only a warm-up */ }
+    for (const l of homeLights) l.visible = lightsLive;
+    warmBusy = false; kick(2);
+  }
+  function warmSoon(ms = 900) { clearTimeout(warmT); warmT = setTimeout(warm, ms); }
+  warmHook = warmSoon;
+  try { if (composer) renderer.setRenderTarget(composer.readBuffer); for (const l of homeLights) l.visible = false; renderer.compile(scene, camera); for (const l of homeLights) l.visible = true; renderer.compile(scene, camera); renderer.setRenderTarget(null); } catch (e) { renderer.setRenderTarget(null); }
   setPower('balanced'); SFX.setVolume(+$('#vol').value);
   frame(performance.now());
   // photographic materials and scanned furniture arrive after the first frame and replace the drawn stand-ins
-  applyTextures(M, () => { probeDirty = true; IA.dirty = true; kick(30); });
-  const adoptHeavy = () => { scene.traverse(o => { if (o.userData.noAO && !aoHide.includes(o)) aoHide.push(o); }); IA.dirty = true; kick(30); };
+  applyTextures(M, () => { probeDirty = true; IA.dirty = true; kick(30); warmSoon(); });
+  const adoptHeavy = () => { scene.traverse(o => { if (o.userData.noAO && !aoHide.includes(o)) aoHide.push(o); }); IA.dirty = true; kick(30); warmSoon(300); };
   site.userData.natureReady.then(adoptHeavy); site.userData.onVehicles = adoptHeavy;
-  dress(flat).then(() => { probeDirty = true; kick(30); }).catch(e => console.warn('models', e));
+  dress(flat).then(() => { probeDirty = true; kick(30); warmSoon(); }).catch(e => console.warn('models', e));
   await pause();
   $('#loading').classList.add('done'); setTimeout(() => $('#loading')?.remove(), 900);
   window.__app = { blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };

@@ -411,9 +411,9 @@ export function buildFlat(M) {
     const nd = (x, z, w, mat) => { box(g, M.graniteW, 0.1, 7.1, w + 0.3, x, 0, z); box(g, mat, 0.12, 6.9, w, x, 0, z); };
     nd(-7.12, 6.27, 3.0, M.walnut); nd(-7.12, -11.6, 3.0, M.walnut); nd(7.12, -11.6, 3.0, M.walnut);
     // name plate beside the main door
-    box(g, M.black, 0.05, 0.62, 1.3, 7.1, 4.55, 2.9);
+    box(g, M.black, 1.3, 0.62, 0.05, 5.3, 4.55, 8.04);                  // on the wall that backs the common washroom, under the name plate
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.54), new THREE.MeshStandardMaterial({ map: signTexture('C · 1103', { w: 512, h: 230, fg: '#e9c98a', bg: '#1c1d1f', font: '600 120px "Barlow Condensed", Arial Narrow, sans-serif', spacing: 6 }), roughness: 0.5 }));
-    pl.position.set(7.07, 4.86, 2.9); pl.rotation.y = -Math.PI / 2; pl.userData.keep = true; g.add(pl);
+    pl.position.set(5.3, 4.86, 8.005); pl.rotation.y = Math.PI; pl.userData.keep = true; g.add(pl);
     // doormat
     box(g, M.rubber, 1.6, 0.05, 2.6, 6.0, 0, 6.28);
     bake(g);

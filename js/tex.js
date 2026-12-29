@@ -270,55 +270,70 @@ export function signTexture(text, { w = 1024, h = 160, fg = '#ffe2a6', bg = null
 }
 
 /* ---------- TV: a slow animated landscape drawn each frame while the set is on ---------- */
-// A looping 16-second motion-graphics advert for KeshavBits, drawn frame by frame. time is in tenths of a second.
+// A looping 20-second advert for KeshavBits in the brand's own black and gold, built round its logo (a pencil drawing
+// a line, the wordmark, "Keep Growing"). Drawn frame by frame; time is in tenths of a second.
+const LOGO = new Image(); LOGO.src = './assets/brand/keshavbits.png';
 function adFrame(x, W, H, time) {
-  const s = (time / 10) % 16, ease = t => (t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3)), F = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#070b18'); bg.addColorStop(1, '#131a3a'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  // drifting field of bits
-  x.font = `500 ${H * 0.045}px ui-monospace, Menlo, monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  for (let i = 0; i < 70; i++) { const px = ((i * 97) % 100) / 100 * W, sp = 0.03 + ((i * 31) % 10) / 180, py = ((((i * 53) % 100) / 100 + s * sp) % 1) * H; x.fillStyle = `rgba(110,170,255,${0.07 + ((i * 7) % 10) / 70})`; x.fillText((i + Math.floor(s * 2 + i * 0.3)) % 2 ? '1' : '0', px, py); }
-  const glow = x.createRadialGradient(W / 2, H * 0.46, 10, W / 2, H * 0.46, W * 0.5); glow.addColorStop(0, 'rgba(90,120,255,0.35)'); glow.addColorStop(1, 'rgba(90,120,255,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, H);
-  const grad = (x0, x1) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#38e1c6'); g.addColorStop(0.55, '#5b8cff'); g.addColorStop(1, '#b06bff'); return g; };
-  // the mark: a rounded tile assembled from sixteen bits, holding K and B
-  const mark = (cx, cy, size, k) => {
-    const n = 4, cell = size / n; x.save(); x.translate(cx, cy);
-    for (let i = 0; i < n * n; i++) { const gx = i % n, gy = (i / n) | 0, d = ease(k * 1.6 - (gx + gy) * 0.09), ox = (gx - 1.5) * cell, oy = (gy - 1.5) * cell, fx = ox + (1 - d) * Math.cos(i * 2.4) * W * 0.5, fy = oy + (1 - d) * Math.sin(i * 2.4) * H * 0.6;
-      x.globalAlpha = d; x.fillStyle = grad(-size / 2, size / 2); x.beginPath(); x.roundRect(fx - cell * 0.46, fy - cell * 0.46, cell * 0.92, cell * 0.92, cell * 0.2); x.fill(); }
-    x.globalAlpha = ease(k * 2 - 1); x.fillStyle = '#081022'; x.font = `800 ${size * 0.56}px ${F}`; x.fillText('KB', 0, size * 0.03); x.restore(); x.globalAlpha = 1;
+  const s = (time / 10) % 20, PI = Math.PI, F = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif', SERIF = 'Georgia, "Times New Roman", serif';
+  const ease = t => (t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3)), io = t => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
+  const gold = (x0, x1) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#8a6a1e'); g.addColorStop(0.3, '#e9c763'); g.addColorStop(0.5, '#fff2b0'); g.addColorStop(0.7, '#d4a437'); g.addColorStop(1, '#8a6a1e'); return g; };
+  // stage: near-black with a warm vignette and slow gold dust
+  x.globalAlpha = 1; x.fillStyle = '#060606'; x.fillRect(0, 0, W, H);
+  const vg = x.createRadialGradient(W / 2, H * 0.5, 20, W / 2, H * 0.5, W * 0.62); vg.addColorStop(0, 'rgba(120,88,24,0.34)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) { const px = ((i * 97) % 100) / 100 * W + Math.sin(s * 0.4 + i) * 12, py = ((((i * 53) % 100) / 100 - s * (0.012 + (i % 7) * 0.004)) % 1 + 1) % 1 * H, r = 0.8 + (i % 4) * 0.6; x.fillStyle = `rgba(233,199,99,${0.1 + ((i * 7) % 10) / 28 * (0.6 + 0.4 * Math.sin(s * 2 + i))})`; x.beginPath(); x.arc(px, py, r, 0, 6.3); x.fill(); }
+  // the logo disc, with its dotted ring redrawn so it can turn
+  const logo = (cx, cy, R, k, spin) => {
+    if (k <= 0) return; x.save(); x.translate(cx, cy); x.globalAlpha = Math.min(1, k * 1.4);
+    const sc = 0.7 + 0.3 * ease(k); x.scale(sc, sc);
+    if (LOGO.complete && LOGO.naturalWidth) { x.save(); x.beginPath(); x.arc(0, 0, R * 0.985, 0, 6.3); x.clip(); x.drawImage(LOGO, -R, -R, R * 2, R * 2); x.restore(); }
+    else { x.fillStyle = '#0d0d0d'; x.beginPath(); x.arc(0, 0, R, 0, 6.3); x.fill(); x.fillStyle = gold(-R * 0.6, R * 0.6); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 ${R * 0.34}px ${F}`; x.fillText('KeshavBits', 0, R * 0.1); }
+    x.rotate(spin); const n = 72; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, rr = R * 1.07; x.fillStyle = `rgba(233,199,99,${0.35 + 0.65 * Math.abs(Math.sin(a * 2 + spin * 3))})`; x.beginPath(); x.arc(Math.cos(a) * rr, Math.sin(a) * rr, R * 0.012 + (i % 3 === 0 ? R * 0.008 : 0), 0, 6.3); x.fill(); }
+    x.strokeStyle = gold(-R, R); x.lineWidth = 2; x.globalAlpha *= 0.7; x.beginPath(); x.arc(0, 0, R * 1.15, -spin * 2, -spin * 2 + PI * 1.3 * ease(k)); x.stroke();
+    x.restore(); x.globalAlpha = 1;
   };
-  if (s < 4) mark(W / 2, H * 0.46, H * 0.46, s / 2.4);
-  else if (s < 9) {                                          // the wordmark types itself in
-    const k = (s - 4) / 5, word = 'KeshavBits', n = Math.min(word.length, Math.floor(k * 16)), size = H * 0.2;
-    mark(W * 0.2 - ease(k * 3) * 0, H * 0.44, H * 0.26, 1);
-    x.textAlign = 'left'; x.font = `700 ${size}px ${F}`; const tw = x.measureText(word).width, tx = W * 0.33;
-    x.fillStyle = '#f2f5ff'; x.fillText(word.slice(0, Math.min(n, 6)), tx, H * 0.42); const w6 = x.measureText(word.slice(0, Math.min(n, 6))).width;
-    if (n > 6) { x.fillStyle = grad(tx + w6, tx + tw); x.fillText(word.slice(6, n), tx + w6, H * 0.42); }
-    if (Math.floor(s * 2.5) % 2 && n < word.length) { x.fillStyle = '#38e1c6'; x.fillRect(tx + x.measureText(word.slice(0, n)).width + 4, H * 0.42 - size * 0.4, 4, size * 0.8); }
-    x.fillStyle = grad(tx, tx + tw); x.fillRect(tx, H * 0.56, tw * ease(k * 2.2 - 0.8), 5);
-    x.globalAlpha = ease(k * 2.5 - 1.3); x.fillStyle = 'rgba(210,220,255,0.85)'; x.font = `500 ${H * 0.065}px ${F}`; x.fillText('B U I L T   B I T   B Y   B I T', tx, H * 0.67); x.globalAlpha = 1; x.textAlign = 'center';
-  } else if (s < 13) {                                       // three cards rise in turn
-    const k = (s - 9) / 4, items = [['IDEA', 0], ['BUILD', 1], ['SHIP', 2]];
-    x.fillStyle = 'rgba(210,220,255,0.9)'; x.font = `600 ${H * 0.075}px ${F}`; x.globalAlpha = ease(k * 4); x.fillText('FROM THE FIRST BIT TO THE LAST', W / 2, H * 0.16); x.globalAlpha = 1;
-    items.forEach(([label, i]) => { const d = ease(k * 3.2 - i * 0.55), cw = W * 0.24, ch = H * 0.46, cx = W * (0.2 + i * 0.3), cy = H * 0.56 + (1 - d) * H * 0.5;
-      x.globalAlpha = d; x.fillStyle = 'rgba(255,255,255,0.07)'; x.strokeStyle = 'rgba(140,170,255,0.45)'; x.lineWidth = 2; x.beginPath(); x.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 14); x.fill(); x.stroke();
-      x.strokeStyle = grad(cx - cw / 2, cx + cw / 2); x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); const r = ch * 0.17, iy = cy - ch * 0.12;
-      if (i === 0) { x.arc(cx, iy - r * 0.2, r * 0.72, 0, 6.283); x.moveTo(cx - r * 0.35, iy + r * 0.95); x.lineTo(cx + r * 0.35, iy + r * 0.95); }
-      else if (i === 1) { x.moveTo(cx - r * 0.4, iy - r * 0.7); x.lineTo(cx - r, iy); x.lineTo(cx - r * 0.4, iy + r * 0.7); x.moveTo(cx + r * 0.4, iy - r * 0.7); x.lineTo(cx + r, iy); x.lineTo(cx + r * 0.4, iy + r * 0.7); }
-      else { x.moveTo(cx - r, iy + r * 0.6); x.lineTo(cx + r * 0.9, iy - r * 0.8); x.moveTo(cx + r * 0.2, iy - r * 0.8); x.lineTo(cx + r * 0.9, iy - r * 0.8); x.lineTo(cx + r * 0.9, iy - r * 0.1); }
-      x.stroke(); x.fillStyle = '#f2f5ff'; x.font = `700 ${H * 0.09}px ${F}`; x.fillText(label, cx, cy + ch * 0.28); x.globalAlpha = 1; });
-  } else {                                                   // end card
-    const k = (s - 13) / 3; mark(W / 2, H * 0.36, H * 0.3, 1);
-    x.globalAlpha = ease(k * 3); x.fillStyle = '#f2f5ff'; x.font = `700 ${H * 0.16}px ${F}`; x.fillText('KeshavBits', W / 2, H * 0.66);
-    x.fillStyle = grad(W * 0.3, W * 0.7); x.font = `600 ${H * 0.075}px ${F}`; x.fillText('keshavbits.tech', W / 2, H * 0.8); x.globalAlpha = 1;
+  // a pencil line that draws itself: the flourish from the logo, then a rising curve
+  const stroke = (pts, k, w) => { if (k <= 0) return; x.strokeStyle = gold(0, W); x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); const n = Math.max(2, Math.floor(pts.length * Math.min(1, k))); for (let i = 0; i < n; i++) (i ? x.lineTo(pts[i][0], pts[i][1]) : x.moveTo(pts[i][0], pts[i][1])); x.stroke(); return pts[n - 1]; };
+  const pencil = (px, py, ang, sz) => { x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = gold(0, sz); x.beginPath(); x.moveTo(0, 0); x.lineTo(sz * 0.2, -sz * 0.07); x.lineTo(sz, -sz * 0.07); x.lineTo(sz, sz * 0.07); x.lineTo(sz * 0.2, sz * 0.07); x.closePath(); x.fill(); x.fillStyle = '#060606'; x.beginPath(); x.moveTo(0, 0); x.lineTo(sz * 0.07, -sz * 0.025); x.lineTo(sz * 0.07, sz * 0.025); x.closePath(); x.fill(); x.fillStyle = '#fff2b0'; x.fillRect(sz * 0.86, -sz * 0.07, sz * 0.04, sz * 0.14); x.restore(); };
+  const shimmer = (text, cx, cy, size, k, font = F, weight = 700) => {       // gold lettering with a highlight sweeping across
+    if (k <= 0) return; x.font = `${weight} ${size}px ${font}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText(text).width, x0 = cx - w / 2;
+    x.globalAlpha = ease(k); x.fillStyle = gold(x0, x0 + w); x.fillText(text, cx, cy + (1 - ease(k)) * size * 0.25);
+    const sw = (s * 0.35 % 1) * (w + 200) - 100, hg = x.createLinearGradient(x0 + sw - 50, 0, x0 + sw + 50, 0); hg.addColorStop(0, 'rgba(255,255,255,0)'); hg.addColorStop(0.5, 'rgba(255,255,255,0.85)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = hg; x.globalAlpha = 0.55 * ease(k); x.fillText(text, cx, cy); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  };
+  const fade = (a, b, len = 0.5) => io((s - a) / len) * (1 - io((s - (b - len)) / len));     // in at a, out by b
+  if (s < 5.2) {                                           // 1 · the pencil draws its flourish, and the mark arrives
+    const k = s / 5.2, al = fade(0, 5.2); x.globalAlpha = al;
+    const pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120; pts.push([W * (0.12 + 0.76 * t), H * (0.62 + 0.16 * Math.sin(t * PI * 3.2) * (1 - t) - 0.18 * t)]); }
+    const tip = stroke(pts, io(k * 1.9), 3); if (tip && k < 0.56) pencil(tip[0], tip[1], -0.75, H * 0.2);
+    x.globalAlpha = 1; logo(W / 2, H * 0.47, H * 0.3, (s - 2.2) / 1.6 * al, s * 0.25);
+  } else if (s < 10.4) {                                   // 2 · the name, in gold, and what it stands for
+    const k = s - 5.2, al = fade(5.2, 10.4); x.globalAlpha = al;
+    logo(W * 0.19, H * 0.46, H * 0.2, al, s * 0.25);
+    x.save(); x.globalAlpha = al; shimmer('KeshavBits', W * 0.62, H * 0.4, H * 0.24, k / 1.1 * al);
+    x.fillStyle = gold(W * 0.4, W * 0.84); x.globalAlpha = al; x.fillRect(W * 0.62 - W * 0.21 * ease((k - 0.7) / 1.0), H * 0.555, W * 0.42 * ease((k - 0.7) / 1.0), 2.5);
+    x.globalAlpha = ease((k - 1.3) / 0.9) * al; x.fillStyle = '#e9d9a8'; x.font = `400 ${H * 0.062}px ${SERIF}`; x.textAlign = 'center'; x.fillText('K E E P   G R O W I N G', W * 0.62, H * 0.65); x.restore(); x.globalAlpha = 1;
+  } else if (s < 15.6) {                                   // 3 · growth: the same pencil line climbing through its milestones
+    const k = (s - 10.4) / 5.2, al = fade(10.4, 15.6); x.globalAlpha = al;
+    for (let i = 0; i < 5; i++) { x.strokeStyle = 'rgba(233,199,99,0.12)'; x.lineWidth = 1; x.beginPath(); x.moveTo(W * 0.1, H * (0.3 + i * 0.12)); x.lineTo(W * 0.9, H * (0.3 + i * 0.12)); x.stroke(); }
+    const pts = []; for (let i = 0; i <= 140; i++) { const t = i / 140; pts.push([W * (0.1 + 0.8 * t), H * (0.8 - 0.52 * Math.pow(t, 1.7) - 0.035 * Math.sin(t * 22) * (1 - t * 0.6))]); }
+    const d = io(k * 1.25), tip = stroke(pts, d, 4);
+    for (const m of [0.25, 0.5, 0.75, 1]) if (d >= m) { const p = pts[Math.round(m * 140)], pu = ease((d - m) * 8); x.fillStyle = '#060606'; x.strokeStyle = gold(p[0] - 10, p[0] + 10); x.lineWidth = 3; x.beginPath(); x.arc(p[0], p[1], 7 * pu, 0, 6.3); x.fill(); x.stroke(); }
+    if (tip && d < 1) pencil(tip[0], tip[1], -0.95, H * 0.17);
+    x.globalAlpha = al; shimmer('KEEP GROWING', W / 2, H * 0.16, H * 0.11, (s - 10.8) / 0.9 * al, SERIF, 400); x.globalAlpha = 1;
+  } else {                                                 // 4 · sign-off
+    const k = s - 15.6, al = fade(15.6, 20, 0.6); x.globalAlpha = al;
+    logo(W / 2, H * 0.4, H * 0.27, al, s * 0.25);
+    x.globalAlpha = al; shimmer('keshavbits.tech', W / 2, H * 0.84, H * 0.085, (k - 0.5) / 0.9 * al); x.globalAlpha = 1;
   }
-  x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = `600 ${H * 0.045}px ${F}`; x.fillText('AD', W - 14, 16); x.textAlign = 'center';
-  x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, H - 4, W, 4); x.fillStyle = grad(0, W); x.fillRect(0, H - 4, W * (s / 16), 4);
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(233,199,99,0.45)'; x.font = `600 ${H * 0.04}px ${F}`; x.fillText('AD', W - 14, 16); x.textAlign = 'center';
+  x.fillStyle = 'rgba(233,199,99,0.14)'; x.fillRect(0, H - 3, W, 3); x.fillStyle = gold(0, W); x.fillRect(0, H - 3, W * (s / 20), 3);
 }
 export function makeTV(kind) {
   if (kind === 'ad') {
     const [c, x] = cv(768, 432), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const draw = time => { adFrame(x, 768, 432, time); t.needsUpdate = true; };
-    draw(60); return { texture: t, draw };
+    draw(75); LOGO.addEventListener('load', () => draw(75)); return { texture: t, draw };
   }
   const [c, x] = cv(384, 216);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;

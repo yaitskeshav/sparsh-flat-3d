@@ -201,11 +201,15 @@ export function furnish(flat, M) {
     x.fillStyle = br; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 8; x.shadowOffsetY = 4; x.font = `600 190px ${HI}`; x.fillText('झा निवास', 512, 200);
     x.shadowColor = 'transparent'; x.fillRect(402, 330, 220, 3); x.beginPath(); x.arc(512, 331.5, 9, 0, 7); x.fill();
     const nt = new THREE.CanvasTexture(cv); nt.colorSpace = THREE.SRGBColorSpace; nt.anisotropy = 8;
-    box(g, M.black, 0.05, 1.0, 2.36, X - 0.045, 5.5, 3.2); const halo = box(flat, gm, 0.03, 0.94, 2.3, X - 0.03, 5.53, 3.2); halo.castShadow = false;
-    const np = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshStandardMaterial({ map: nt, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.4 })); np.position.set(X - 0.085, 6.0, 3.2); np.rotation.y = -PI / 2; np.userData.keep = true;
+    const PX = 5.3, PZ = 8.08;                                    // on the wall to the right of the door, the one backing the common washroom
+    box(g, M.black, 2.36, 1.0, 0.05, PX, 5.5, PZ - 0.045); const halo = box(flat, gm, 2.3, 0.94, 0.03, PX, 5.53, PZ - 0.03); halo.castShadow = false;
+    const np = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshStandardMaterial({ map: nt, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.4 })); np.position.set(PX, 6.0, PZ - 0.085); np.rotation.y = PI; np.userData.keep = true;
     const npg = grp(flat); npg.add(np); I(npg, 'Name plate · झा निवास', 'Jha Niwaas, in brass lettering on walnut');
     // video doorbell on the left pier
-    box(g, M.black, 0.05, 0.62, 0.24, X - 0.165, 4.2, 4.5); cyl(g, M.screen, 0.06, 0.06, 0.02, X - 0.2, 4.62, 4.5, 14).rotation.z = PI / 2; const led = box(flat, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.012, 0.03, 0.12, X - 0.195, 4.32, 4.5); led.castShadow = false;
+    { const db = grp(flat), ledM = new THREE.MeshBasicMaterial({ color: '#7fe3ff' }); db.userData.keep = true;
+      box(db, M.black, 0.05, 0.62, 0.24, X - 0.165, 4.2, 4.5); cyl(db, M.screen, 0.06, 0.06, 0.02, X - 0.2, 4.62, 4.5, 14).rotation.z = PI / 2; cyl(db, M.steel, 0.05, 0.05, 0.02, X - 0.2, 4.4, 4.5, 14).rotation.z = PI / 2;
+      const led = box(db, ledM, 0.012, 0.03, 0.12, X - 0.195, 4.28, 4.5); led.castShadow = false;
+      interactive(db, { name: 'Video doorbell', hint: 'Click to ring', noCard: true, click: () => { BUS.emit('chime', { kind: 'doorbell', obj: db }); tween({ dur: 1.6, update: t => { ledM.color.set(Math.sin(t * 25) > 0 ? '#ffffff' : '#7fe3ff'); }, done: () => ledM.color.set('#7fe3ff') }); } }); }
     // toran over the door: marigolds on a string with mango leaves
     const mar = [M.S({ color: '#f08a1c', roughness: 0.8 }), M.S({ color: '#f6c02a', roughness: 0.8 })], lf = M.S({ color: '#3f7a35', roughness: 0.7, side: THREE.DoubleSide });
     for (let i = 0; i <= 26; i++) { const t = i / 26, z = 4.78 + t * 3.0, y = 6.92 - Math.sin(t * PI) * 0.26; sph(g, mar[i % 2], 0.075, X - 0.2, y, z, 1, 0.85, 1, 8);
@@ -227,6 +231,107 @@ export function furnish(flat, M) {
     const mt = new THREE.CanvasTexture(mc); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8;
     const mg = new THREE.PlaneGeometry(2.7, 1.7); mg.rotateX(-PI / 2); mg.rotateY(-PI / 2); const mat = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ map: mt, roughness: 1 })); mat.position.set(6.0, 0.062, 6.28); mat.receiveShadow = true; mat.userData.keep = true;
     const mtg = grp(flat); mtg.add(mat); I(mtg, 'Coir doormat', 'स्वागतम् · welcome');
+  }
+
+  /* ---------- a curtain on a ceiling track that screens the kitchen from the sofa ---------- */
+  function divider() {
+    const X = 21.0, z0 = 13.5, z1 = 18.9, L = z1 - z0, hh = 8.7, g = grp(flat), st = { open: true, k: 1 };
+    const cloth = M.S({ color: '#d6cfc0', roughness: 0.95, side: THREE.DoubleSide, envMapIntensity: 0.1 });
+    box(g, M.black, 0.09, 0.06, L + 0.3, X, 8.9, (z0 + z1) / 2); for (const z of [z0 + 0.4, (z0 + z1) / 2, z1 - 0.4]) box(g, M.black, 0.03, 0.54, 0.03, X, 8.96, z);                 // slim track hung from the ceiling
+    const geo = new THREE.PlaneGeometry(L + 0.1, hh, 64, 1), pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 8.5) * 0.12);
+    geo.translate((L + 0.1) / 2, hh / 2, 0); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, cloth); m.castShadow = true; m.receiveShadow = true; const pg = grp(g, X, 0.14, z1 + 0.02, PI / 2); pg.userData.keep = true; pg.add(m);
+    { const g2 = geo.clone(), ix = g2.index.array, nn = g2.attributes.normal.array; for (let i = 0; i < ix.length; i += 3) { const v = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = v; } for (let i = 0; i < nn.length; i++) nn[i] = -nn[i];
+      const back = new THREE.Mesh(g2, cloth); back.receiveShadow = true; pg.add(back); }                // a second skin facing the other way, so the cloth is solid from the sofa side too     // stacks against the wall end, draws north
+    const apply = k => { st.k = k; pg.scale.x = lerp(1, 0.13, k); IA.dirty = true; }; apply(1);
+    interactive(g, { name: 'Kitchen divider curtain', hint: () => st.open ? 'Click to draw it across and screen the kitchen from the sofa' : 'Click to slide it back', click: () => { st.open = !st.open; const k0 = st.k, k1 = st.open ? 1 : 0; tween({ dur: 1.4, update: t => apply(lerp(k0, k1, t)) }); BUS.emit('curtain', { obj: g }); } });
+  }
+
+  /* ---------- a full-height home mandir on the living room's west wall, facing east ---------- */
+  function mandir() {
+    const X0 = 10.84, ZC = 14.26, g = grp(flat, X0, 0, ZC, PI / 2), W = 1.4, lacq = M.S({ color: '#f1ede4', roughness: 0.3, envMapIntensity: 0.3 });   // local +z comes out of the wall
+    const lit = device('mandir', 'Mandir lights', 'living'), gm = U.glow(lit, '#ffd9a0', 5), dy = device('mandir.diya', 'Mandir diyas', 'living');
+    U.point(lit, X0 + 1.0, 6.4, ZC, 11, 3.4, '#ffdcae'); const dl = U.point(dy, X0 + 1.05, 3.6, ZC, 3.2, 2.6, '#ff9a3c');
+    const b = new Batch(FT), wx = lx => lx, B = (mat, x0, x1, y0, y1, z0, z1) => b.box(mat, x0, x1, y0, y1, z0, z1);
+    // walnut frame, floor to canopy, and the canopy itself
+    for (const sx of [-1, 1]) { B(M.walnut, sx * W - (sx > 0 ? 0.13 : 0), sx * W + (sx > 0 ? 0 : 0.13), 0, 8.7, 0, 1.0); }
+    B(M.walnut, -W, W, 8.28, 8.7, 0, 1.25); B(M.brass, -W, W, 8.25, 8.28, 1.22, 1.25);
+    // floating base in lacquer on a dark plinth, marble top
+    B(M.blackMatte, -W + 0.2, W - 0.2, 0, 0.25, 0.05, 1.1); B(lacq, -W + 0.13, W - 0.13, 0.25, 0.31, 0, 1.3); B(lacq, -W + 0.13, W - 0.13, 2.54, 2.6, 0, 1.3); B(lacq, -W + 0.13, W - 0.13, 0.31, 2.54, 0, 0.06);
+    for (const x of [-W + 0.13, -0.03, W - 0.19]) B(lacq, x, x + 0.06, 0.31, 2.54, 0.06, 1.3);
+    B(M.marble, -W + 0.05, W - 0.05, 2.6, 2.7, 0, 1.36);
+    // two marble steps for the idols
+    B(M.marble, -0.98, 0.98, 2.7, 3.0, 0.22, 1.08); B(M.marble, -0.62, 0.62, 3.0, 3.3, 0.26, 0.86); B(M.brass, -0.98, 0.98, 2.98, 3.0, 1.08, 1.085);
+    b.build(g);
+    // the back: a backlit onyx panel with a brass jali and Om at its heart
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024; const x = cv.getContext('2d'), og = x.createRadialGradient(256, 430, 30, 256, 430, 620);
+    og.addColorStop(0, '#fff3d6'); og.addColorStop(0.45, '#f2d9a8'); og.addColorStop(1, '#c9a46a'); x.fillStyle = og; x.fillRect(0, 0, 512, 1024);
+    for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(150,110,60,${0.05 + (i % 5) * 0.02})`; x.lineWidth = 1 + (i % 4); x.beginPath(); const yy = i * 41; x.moveTo(0, yy); x.bezierCurveTo(170, yy + 40 - (i % 3) * 30, 340, yy - 50 + (i % 5) * 16, 512, yy + 20); x.stroke(); }
+    x.strokeStyle = 'rgba(120,84,40,0.85)'; x.lineWidth = 3;                                                     // jali: interlaced circles, left clear round the centre
+    for (let r = 0; r < 26; r++) for (let c = 0; c < 13; c++) { const cx = c * 42.7, cy = r * 42.7; if (Math.hypot(cx - 256, cy - 430) < 190) continue; x.beginPath(); x.arc(cx, cy, 30, 0, 6.3); x.stroke(); }
+    x.save(); x.translate(256, 430); for (let i = 0; i < 48; i++) { x.rotate(6.2832 / 48); x.strokeStyle = 'rgba(176,128,52,0.9)'; x.lineWidth = i % 2 ? 2 : 4; x.beginPath(); x.moveTo(118, 0); x.lineTo(i % 2 ? 150 : 172, 0); x.stroke(); } x.restore();
+    x.strokeStyle = '#a87a32'; x.lineWidth = 6; x.beginPath(); x.arc(256, 430, 112, 0, 6.3); x.stroke();
+    x.fillStyle = '#8a5a1c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 150px "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Mangal", sans-serif'; x.fillText('ॐ', 256, 432);
+    const jt = new THREE.CanvasTexture(cv); jt.colorSpace = THREE.SRGBColorSpace; jt.anisotropy = 8;
+    const jm = new THREE.MeshStandardMaterial({ map: jt, emissive: '#ffffff', emissiveMap: jt, emissiveIntensity: 0.12, roughness: 0.4 }); U.light(lit, k => { jm.emissiveIntensity = 0.12 + 1.15 * k; });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * W - 0.26, 5.55), jm); back.position.set(0, 5.48, 0.04); back.userData.keep = true; g.add(back);
+    // light: vertical profiles inside the frame, three spots in the canopy, a line under the base
+    for (const sx of [-1, 1]) { const s = box(g, gm, 0.04, 5.4, 0.04, sx * (W - 0.17), 2.8, 0.95); s.castShadow = false; s.userData.keep = true; }
+    for (const lx of [-0.8, 0, 0.8]) { const sp = cyl(g, gm, 0.1, 0.1, 0.02, lx, 8.26, 0.7, 16); sp.castShadow = false; sp.userData.keep = true; }
+    const ug = box(g, gm, 2.3, 0.02, 0.04, 0, 0.27, 1.05); ug.castShadow = false; ug.userData.keep = true;
+    // three brass murtis in a simple, stylised form: lotus base, seated figure, crown
+    const murti = (lx, y, lz, s) => { lathe(g, M.brass, [[0, 0], [0.36, 0], [0.4, 0.06], [0.3, 0.14], [0.34, 0.2], [0.26, 0.3], [0.3, 0.52], [0.2, 0.8], [0.1, 0.86], [0.15, 0.95], [0.17, 1.08], [0.12, 1.2], [0.14, 1.26], [0.05, 1.42], [0, 1.46]].map(p => [p[0] * s, p[1] * s]), lx, y, lz, 20);
+      const gar = new THREE.Mesh(new THREE.TorusGeometry(0.22 * s, 0.035 * s, 6, 18), M.S({ color: '#f08a1c', roughness: 0.8 })); gar.rotation.x = PI / 2 - 0.5; gar.position.set(lx, y + 0.7 * s, lz + 0.06 * s); g.add(gar); };
+    murti(0, 3.3, 0.55, 1.0); murti(-0.78, 3.0, 0.62, 0.62); murti(0.78, 3.0, 0.62, 0.62);
+    // pooja thali, kumkum and haldi, incense, flowers
+    cyl(g, M.brass, 0.3, 0.26, 0.03, 0, 2.7, 1.12, 22); for (let i = 0; i < 7; i++) sph(g, M.S({ color: i % 2 ? '#f6c02a' : '#d9412b', roughness: 0.8 }), 0.045, Math.cos(i) * 0.16, 2.76, 1.12 + Math.sin(i) * 0.16, 1, 0.7, 1, 8);
+    for (const [lx, col] of [[-0.42, '#c81e1e'], [0.42, '#e8b21c']]) { cyl(g, M.brass, 0.08, 0.06, 0.07, lx, 2.7, 1.2, 12); cyl(g, M.S({ color: col, roughness: 0.9 }), 0.065, 0.065, 0.02, lx, 2.76, 1.2, 12); }
+    cyl(g, M.brass, 0.07, 0.09, 0.05, -1.0, 2.7, 1.15, 10); for (const d of [-0.03, 0.03]) { const st = cyl(g, M.S({ color: '#5a3d2a', roughness: 0.9 }), 0.008, 0.008, 0.7, -1.0 + d, 2.74, 1.15, 5); st.rotation.z = d * 4; }
+    // marigold garland under the canopy
+    const mar = [M.S({ color: '#f08a1c', roughness: 0.8 }), M.S({ color: '#f6c02a', roughness: 0.8 })];
+    for (let i = 0; i <= 28; i++) { const t = i / 28; sph(g, mar[i % 2], 0.07, -W + 0.2 + t * (2 * W - 0.4), 8.12 - Math.sin(t * PI) * 0.5, 1.12, 1, 0.85, 1, 8); }
+    bake(g);
+    // diyas: click to light; the flames waver
+    const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.0, 0.6), transparent: true, opacity: 0 }), flames = [];
+    const dg = grp(g); dg.userData.keep = true;
+    for (const lx of [-0.42, 0.42]) { lathe(dg, M.brass, [[0, 0], [0.12, 0], [0.05, 0.05], [0.05, 0.22], [0.16, 0.3], [0.19, 0.36], [0.17, 0.38], [0, 0.34]], lx, 3.0, 0.98, 14); const fl = sph(dg, flameM, 0.045, lx, 3.44, 0.98, 1, 2.2, 1, 10); fl.castShadow = false; flames.push(fl); }
+    let dlBase = 0; dy.fx.push(k => { flameM.opacity = k; dlBase = dl.intensity; });
+    ANIM.push((dt, t) => { if (!dy.on) return false; for (let i = 0; i < flames.length; i++) { const w = 1 + 0.18 * Math.sin(t * 11 + i * 2) + 0.08 * Math.sin(t * 23 + i); flames[i].scale.set(1, 2.2 * w, 1); } dl.intensity = dlBase * (0.85 + 0.2 * Math.abs(Math.sin(t * 9)) + 0.06 * Math.sin(t * 31)); return true; });
+    interactive(dg, { name: 'Brass diyas', hint: () => dy.on ? 'Lit · click to put them out' : 'Click to light the diyas', click: toggler('mandir.diya') });
+    // bells under the canopy: click to ring
+    for (const lx of [-0.85, 0, 0.85]) { const bg = grp(g, lx, 8.25, 1.05); bg.userData.keep = true; cyl(bg, M.brass, 0.008, 0.008, 0.5, 0, -0.5, 0, 5); lathe(bg, M.brass, [[0, 0.32], [0.06, 0.3], [0.1, 0.2], [0.14, 0.06], [0.17, 0.02], [0.18, 0], [0, 0]], 0, -0.82, 0, 14); sph(bg, M.brass, 0.03, 0, -0.84, 0, 1, 1, 1, 8);
+      interactive(bg, { name: 'Mandir bell', hint: 'Click to ring', noCard: true, click: () => { BUS.emit('chime', { kind: 'bell', obj: bg }); tween({ dur: 1.8, update: t => { bg.rotation.x = Math.sin(t * 22) * 0.35 * (1 - t); } }); } }); }
+    interactive(g, { name: 'Mandir', hint: () => lit.on ? 'Lit · click to switch the lights off' : 'Click to switch the lights on', click: toggler('mandir') });
+    // pooja drawers in the base
+    const pooja = (c, w, d) => { for (let i = 0; i < 5; i++) rbox(c, [M.cushTerra, M.cushMustard, M.paper][i % 3], 0.5, 0.07, 0.16, -0.2 * w, i * 0.075, 0.2, 0.02, 1); cyl(c, M.brass, 0.14, 0.1, 0.12, 0.25 * w, 0, 0.25, 14); cyl(c, M.brass, 0.1, 0.1, 0.3, 0.25 * w, 0, -0.3, 12); for (let i = 0; i < 6; i++) cyl(c, M.oak, 0.02, 0.02, 0.5, -0.3 * w + i * 0.06, 0.02, -0.3, 5).rotation.x = PI / 2; };
+    for (const [sx, nm] of [[-1, 'incense and matchbox'], [1, 'diyas, wicks and cloth']]) { mkDrawer(X0 + 1.3, 1.44, ZC - sx * 0.655, PI / 2, 1.2, 1.08, 1.1, `Mandir drawer · ${nm}`, pooja, lacq, { travel: 0.95 }); mkDrawer(X0 + 1.3, 0.33, ZC - sx * 0.655, PI / 2, 1.2, 1.08, 1.1, `Mandir drawer · ${sx < 0 ? 'pooja books' : 'spare thalis'}`, pooja, lacq, { travel: 0.95 }); }
+    // an aasan to sit on
+    const as = grp(flat, X0 + 2.5, 0, ZC); rbox(as, M.S({ color: '#b6452c', roughness: 0.95 }), 1.5, 0.05, 2.0, 0, 0.012, 0, 0.02, 1).castShadow = false; rbox(as, M.S({ color: '#e2b04a', roughness: 0.9 }), 1.3, 0.052, 1.8, 0, 0.013, 0, 0.02, 1).castShadow = false; I(as, 'Aasan', 'A mat to sit on for pooja');
+    collider(10.82, ZC - W - 0.05, X0 + 1.4, ZC + W + 0.05);
+  }
+
+  /* ---------- bathroom storage: a wall cupboard for towels and napkins, and an open shelf for brushes and bottles ---------- */
+  // both face local +z from the wall at (x, z); ry turns them to the wall they hang on
+  function bathCupboard(x, y, z, ry, w, h, dev, name) {
+    const g = grp(flat, x, y, z, ry), Wm = M.whiteLam, d = 0.52, gm = U.glow(dev, '#fff0d8', 4), cs = Math.cos(ry), sn = Math.sin(ry), at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+    box(g, Wm, w, 0.05, d, 0, 0, d / 2); box(g, Wm, w, 0.05, d, 0, h - 0.05, d / 2); box(g, Wm, w, h, 0.04, 0, 0, 0.02); for (const sx of [-1, 1]) box(g, M.walnut, 0.05, h, d, sx * (w / 2 - 0.025), 0, d / 2); box(g, Wm, w - 0.1, 0.035, d - 0.08, 0, h * 0.5, d / 2);
+    for (let i = 0; i < 4; i++) { const t = cyl(g, [M.towel, M.towelTeal, M.cushCream, M.towel][i], 0.14, 0.14, d - 0.14, 0, 0, 0, 14); t.rotation.x = PI / 2; t.position.set(-w / 2 + 0.28 + (i % 3) * 0.3, 0.2 + (i > 2 ? 0.27 : 0), d / 2); }   // rolled towels
+    for (let i = 0; i < 6; i++) rbox(g, [M.towel, M.cushCream, M.towelTeal][i % 3], w * 0.36, 0.07, d - 0.16, (i % 2 ? 0.22 : -0.22) * w, h * 0.5 + 0.04 + Math.floor(i / 2) * 0.075, d / 2, 0.02, 1);                               // folded napkins
+    bake(g); I(g, name, 'Towels below, napkins above');
+    const strip = box(g, gm, w - 0.1, 0.02, 0.04, 0, -0.03, d - 0.08); strip.castShadow = false; strip.userData.keep = true;                                             // light washing down the wall
+    const n = w > 1.5 ? 2 : 1;
+    for (let i = 0; i < n; i++) { const dw = w / n, [dx, dz] = at(-w / 2 + dw * (i + 0.5), d); mkDoor(dx, y, dz, ry, dw, h, Wm, `${name} · door${n > 1 ? ' ' + (i + 1) : ''}`, { hinge: n > 1 && i ? 'r' : 'l', t: 0.05, deco: (piv, cx) => { box(piv, M.brass, 0.03, 0.34, 0.03, cx + (n > 1 && i ? -1 : 1) * (dw / 2 - 0.1), h * 0.3, 0.015); } }); }
+  }
+  function bathShelf(x, y, z, ry, dev, name = 'Toiletries shelf') {
+    const g = grp(flat, x, y, z, ry), w = 1.15, h = 0.98, d = 0.36, gm = U.glow(dev, '#fff0d8', 4);
+    box(g, M.walnut, w, 0.045, d, 0, 0, d / 2); box(g, M.walnut, w, 0.045, d, 0, h - 0.045, d / 2); for (const sx of [-1, 1]) box(g, M.walnut, 0.045, h, d, sx * (w / 2 - 0.022), 0, d / 2); box(g, M.whiteLam, w - 0.08, h - 0.08, 0.02, 0, 0.04, 0.012); box(g, M.walnut, w - 0.09, 0.03, d - 0.04, 0, h * 0.5, d / 2);
+    // lower: tumbler with brushes, toothpaste, a lidded box; upper: shampoo, conditioner, handwash, cotton jar
+    cyl(g, M.ceramic, 0.09, 0.08, 0.22, -0.36, 0.045, d / 2, 12); for (const [dx, col] of [[-0.03, '#2f7fd1'], [0.03, '#e2567a']]) { const br = cyl(g, M.S({ color: col, roughness: 0.5 }), 0.012, 0.012, 0.42, -0.36 + dx, 0.07, d / 2, 6); br.rotation.z = -dx * 5; }
+    rbox(g, M.S({ color: '#f4f4f0', roughness: 0.4 }), 0.1, 0.1, 0.34, -0.08, 0.045, d / 2, 0.03, 2); rbox(g, M.oak, 0.34, 0.2, 0.24, 0.3, 0.045, d / 2, 0.02, 1); box(g, M.walnut, 0.36, 0.03, 0.26, 0.3, 0.245, d / 2);
+    for (const [lx, col, hh] of [[-0.38, '#2c5d57', 0.34], [-0.14, '#e9dcc0', 0.3], [0.1, '#b6452c', 0.26]]) { cyl(g, M.S({ color: col, roughness: 0.35 }), 0.075, 0.075, hh, lx, h * 0.5 + 0.03, d / 2, 14); cyl(g, M.black, 0.02, 0.02, 0.08, lx, h * 0.5 + 0.03 + hh, d / 2, 8); box(g, M.black, 0.1, 0.02, 0.03, lx + 0.03, h * 0.5 + 0.1 + hh, d / 2); }
+    cyl(g, M.glassCab, 0.1, 0.1, 0.24, 0.38, h * 0.5 + 0.03, d / 2, 14); cyl(g, M.S({ color: '#fbfaf6', roughness: 1 }), 0.085, 0.085, 0.16, 0.38, h * 0.5 + 0.04, d / 2, 12); cyl(g, M.steel, 0.105, 0.105, 0.03, 0.38, h * 0.5 + 0.27, d / 2, 14);
+    bake(g); I(g, name, 'Brushes, toothpaste, shampoo, conditioner and handwash');
+    for (const yy of [h - 0.07, h * 0.5 - 0.02]) { const st = box(g, gm, w - 0.12, 0.015, 0.03, 0, yy, 0.05); st.castShadow = false; st.userData.keep = true; }
   }
   function bed(x, z, ry, w, L, name, { frame = M.walnut, head = M.sofaDark, duvet = M.beddingGrey, throwM = M.throwTerra, cush = [] } = {}) {
     const g = grp(flat, x, 0, z, ry);                     // head toward local -z
@@ -313,10 +418,10 @@ export function furnish(flat, M) {
       interactive(rg, { name: `Switch · ${d.name}`, hint: onoff(id), click: toggler(id) });
     });
   }
-  function fan(x, z, id, name, room, drop = 0.9) {
+  function fan(x, z, id, name, room, drop = 0.9, sc = 1) {
     const d = device(id, name, room, 'fan'), g = grp(ceil, x, H, z); d.obj = g;
     cyl(g, M.whiteLam, 0.22, 0.22, 0.12, 0, -0.12, 0, 16); cyl(g, M.whiteLam, 0.04, 0.04, drop, 0, -drop, 0, 8);
-    const rot = grp(g, 0, -drop - 0.24, 0); rot.userData.keep = true;
+    const rot = grp(g, 0, -drop - 0.24 * sc, 0); rot.userData.keep = true; rot.scale.setScalar(sc);
     cyl(rot, M.whiteLam, 0.36, 0.3, 0.24, 0, 0, 0, 20);
     for (let i = 0; i < 3; i++) { const bl = grp(rot, 0, 0.1, 0, i * 2.0944); const m = rbox(bl, M.oak, 2.1, 0.035, 0.42, 1.3, 0, 0, 0.015, 1); m.rotation.x = 0.12; m.castShadow = false; }
     let sp = 0;
@@ -433,20 +538,20 @@ export function furnish(flat, M) {
   }
   device('cornerlamp', 'Side table lamp', 'living'); U.point(DEV.cornerlamp, 12.5, 3.3, 17.4, 9, 3.2);
   lamp(12.3, 1.7, 17.25, 'cornerlamp', 'Table lamp');
-  device('floorlamp', 'Arc floor lamp', 'living'); U.point(DEV.floorlamp, 13.7, 4.7, 14.9, 14, 3.6);
-  lamp(11.5, 0, 16.0, 'floorlamp', 'Arc floor lamp', 'floor', 1.0);
+  device('floorlamp', 'Arc floor lamp', 'living'); U.point(DEV.floorlamp, 18.0, 4.7, 19.4, 14, 3.6);
+  lamp(20.2, 0, 19.7, 'floorlamp', 'Arc floor lamp', 'floor', 3.05);
 
   { // art wall: a moulded panel with one large canvas and a picture light
     const g = grp(flat), X = 10.82, T = 0.045;
     const trim = (z0, z1, y0, y1) => { box(g, M.paint, T, 0.12, z1 - z0, X + T / 2, y0, (z0 + z1) / 2); box(g, M.paint, T, 0.12, z1 - z0, X + T / 2, y1 - 0.12, (z0 + z1) / 2); box(g, M.paint, T, y1 - y0, 0.12, X + T / 2, y0, z0 + 0.06); box(g, M.paint, T, y1 - y0, 0.12, X + T / 2, y0, z1 - 0.06); };
-    trim(15.2, 20.6, 1.1, 8.3); trim(13.2, 14.9, 1.1, 8.3);
+    trim(15.9, 20.6, 1.1, 8.3);
     box(g, M.brass, 0.5, 0.06, 0.06, X + 0.25, 7.55, 17.9); box(g, M.brass, 0.1, 0.1, 3.0, X + 0.52, 7.5, 17.9);
     bake(g); I(g, 'Wall moulding and picture light');
     const pm = U.glow(DEV['living.cove'], '#ffe0b0', 4), pl = box(flat, pm, 0.06, 0.03, 2.8, X + 0.52, 7.47, 17.9); pl.castShadow = false;
   }
   frame(10.87, 7.3, 17.9, PI / 2, 4.4, 2.9, M.art[3], 'Large abstract canvas', M.oak);
   { // wall clock that follows the simulated time
-    const g = grp(flat, 10.87, 6.9, 14.05, PI / 2);
+    const g = grp(flat, 20.81, 6.1, 22.86, -PI / 2);
     const f = cyl(g, M.black, 0.62, 0.62, 0.07, 0, 0, 0, 36); f.rotation.x = PI / 2; f.position.set(0, 0, 0.035);
     const fc = cyl(g, M.paper, 0.56, 0.56, 0.02, 0, 0, 0, 36); fc.rotation.x = PI / 2; fc.position.set(0, 0, 0.075);
     for (let i = 0; i < 12; i++) { const a = i * PI / 6, m = box(g, M.black, 0.025, i % 3 ? 0.07 : 0.12, 0.01, 0, 0, 0); m.position.set(Math.sin(a) * 0.47, Math.cos(a) * 0.47, 0.09); m.rotation.z = -a; }
@@ -487,6 +592,7 @@ export function furnish(flat, M) {
     rbox(pg, M.black, 0.16, 0.14, 4.2, 0, 5.58, 0, 0.03, 1); const strip = box(pg, sm, 0.1, 0.02, 4.0, 0, 5.565, 0); strip.castShadow = false;
     U.spot(d, 23.6, 11.3, 95, { h: 5.4, angle: 1.0, dist: 5 });
     interactive(pg, { name: 'Linear dining pendant', hint: onoff('dining'), click: toggler('dining') });
+    fan(23.6, 8.15, 'dining.fan', 'Dining fan', 'kitchen', 1.5, 0.52);          // a small 2 ft fan at the head of the table, clear of the pendant
   }
 
   /* =====================================================================
@@ -639,7 +745,8 @@ export function furnish(flat, M) {
       interactive(dw, { name: 'Built-in dishwasher', hint: () => st.open ? 'Click to close' : 'Click to open the door', click: opened(st, k => { door.rotation.x = -1.5 * k; rack.position.z = 19.82 - 1.45 * Math.max(0, k * 1.6 - 0.6); }, dw, 0.9) });
     }
   }
-  switchPanel(21.22, 4.3, 19.85, PI / 2, ['kitchen.main', 'kitchen.under', 'dining']);
+  switchPanel(21.22, 4.3, 19.85, PI / 2, ['kitchen.main', 'kitchen.under', 'dining', 'dining.fan']);
+  divider();
   { // crockery and display unit on the north wall (drawn on the plan beside the fridge)
     const g = grp(flat), b = new Batch(FT), z0 = 4.74;
     b.box(M.walnutW, 20.9, 26.95, 0.3, 0.36, z0, z0 + 1.6); b.box(M.walnutW, 20.9, 26.95, 2.84, 2.9, z0, z0 + 1.6); b.box(M.walnutW, 20.9, 26.95, 0.36, 2.84, z0, z0 + 0.06); for (let i = 0; i <= 4; i++) { const x = i === 4 ? 26.89 : 20.9 + i * 1.5125 - (i ? 0.03 : 0); b.box(M.walnutW, x, x + 0.06, 0.36, 2.84, z0 + 0.06, z0 + 1.6); } b.box(M.walnutW, 20.96, 26.89, 2.06, 2.1, z0 + 0.06, z0 + 1.58); b.box(M.blackMatte, 20.95, 26.9, 0, 0.3, z0, z0 + 1.45);
@@ -717,7 +824,8 @@ export function furnish(flat, M) {
     const fm = U.glow(DEV.foyer, '#fff0d8', 4); const ml = box(flat, fm, 2.0, 0.06, 0.04, 8.6, 6.14, 8.5); ml.castShadow = false;
   }
   switchPanel(7.95, 4.3, 8.06, PI, ['foyer', 'living.main']);
-  switchPanel(10.84, 4.3, 14.05, PI / 2, ['living.main', 'living.cove', 'living.fan', 'living.ac']);
+  switchPanel(10.84, 4.3, 16.5, PI / 2, ['living.main', 'living.cove', 'living.fan', 'living.ac']);
+  mandir();
 
   /* =====================================================================
      MASTER BEDROOM (south-east)
@@ -924,6 +1032,10 @@ export function furnish(flat, M) {
   shower(5.1, 7.0, 8.46, 0, 'shower.toiC', 'Rain shower', 'toiC'); screen(3.75, 8.46, 3.75, 10.5);
   ladder(2.7, 12.49, PI); geyser(6.2, 8.3, 12.47, PI); mat(5.1, 11.0, 1.6, 1.0);
   switchPanel(7.46, 4.3, 9.45, PI / 2, ['toiC', 'exh.toiC']);
+  // storage in each bathroom: a cupboard over the WC (or on a free wall) and an open shelf near the basin, each with its own light strip
+  bathCupboard(24.2, 4.3, 0.4, 0, 1.5, 1.6, DEV.toiN, 'Attached toilet cupboard'); bathShelf(29.61, 4.25, 1.15, -PI / 2, DEV.toiN);
+  bathCupboard(30.07, 4.6, 23.1, PI / 2, 1.6, 1.9, DEV.toiS, 'Master toilet cupboard'); bathShelf(37.54, 4.25, 24.3, -PI / 2, DEV.toiS);
+  bathCupboard(4.9, 4.4, 12.47, PI, 1.5, 1.8, DEV.toiC, 'Common toilet cupboard'); bathShelf(7.03, 4.25, 9.25, -PI / 2, DEV.toiC);
 
   /* =====================================================================
      WASH AREA and BALCONY
@@ -967,7 +1079,7 @@ export function furnish(flat, M) {
 
   // the proposed "evening" picture: what comes on automatically at dusk
   return {
-    evening: ['bedSE.desk', 'workstation', 'bedSE.cove', 'bedNE.cove', 'living.main', 'living.cove', 'dining', 'kitchen.main', 'kitchen.under', 'crockery', 'foyer', 'tv.back', 'cornerlamp', 'floorlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.desk', 'balcony', 'lobby'],
+    evening: ['mandir', 'mandir.diya', 'bedSE.desk', 'workstation', 'bedSE.cove', 'bedNE.cove', 'living.main', 'living.cove', 'dining', 'kitchen.main', 'kitchen.under', 'crockery', 'foyer', 'tv.back', 'cornerlamp', 'floorlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.desk', 'balcony', 'lobby'],
     night: ['living.cove', 'tv.back', 'cornerlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.lamps', 'kitchen.under', 'lobby', 'balcony'],
   };
 }

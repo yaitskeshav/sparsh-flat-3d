@@ -15,6 +15,7 @@ let suspendTimer = 0;
 let stepSide = 1;          // alternates left / right foot
 let amb = null;            // ambience graph (built lazily)
 let ambWanted = false;
+let ambMuted = false;       // the outdoor bed (traffic, horns, birds) has its own switch
 const ambState = { outdoor: 0, open: 0, night: 0 };
 const loops = new Map();   // id -> loop record (nodes exist once the context does)
 const timers = { road: 0, bird: 0 };
@@ -173,6 +174,8 @@ const ONE = {
     T(0.03, { type: 'sawtooth', f: 215, f2: 250, a: 0.02, d: 0.09, g: rnd(0.003, 0.009), lp: 1200 }); // creak
   },
   ui(N, T) { T(0, { f: 1400, a: 0.001, d: 0.02, g: 0.015 }); },
+  doorbell(N, T) { for (const [dt, f] of [[0, 659.3], [0.55, 523.3]]) { T(dt, { f, a: 0.004, hold: 0.05, d: 1.3, g: 0.11 }); T(dt, { f: f * 2, a: 0.004, d: 0.7, g: 0.03 }); T(dt, { f: f * 3.01, a: 0.004, d: 0.35, g: 0.012 }); } },
+  bell(N, T) { const f = 1180; click(N, T, 0, 3000, 0.06); for (const [m, g, d] of [[1, 0.09, 2.2], [2.76, 0.04, 1.3], [5.4, 0.02, 0.7], [0.5, 0.02, 1.6]]) T(0.005, { f: f * m, a: 0.002, d, g }); },
   liftBtn(N, T) { click(N, T, 0, 2200, 0.1); T(0.02, { f: 1250, a: 0.004, hold: 0.05, d: 0.08, g: 0.03 }); },
   liftDing(N, T) { T(0, { f: 1318, a: 0.004, hold: 0.05, d: 0.9, g: 0.07 }); T(0.32, { f: 1046, a: 0.004, hold: 0.05, d: 1.1, g: 0.07 }); },
   liftPass(N, T) { T(0, { f: 820, a: 0.003, d: 0.06, g: 0.012 }); },
@@ -180,7 +183,7 @@ const ONE = {
 };
 // [pitch, level] random spread per name; default is ±3 % / ±8 %.
 const STEP = [0.08, 0.15];
-const VARY = { stepTile: STEP, stepWood: STEP, stepDeck: STEP, stepGrass: STEP, liftDing: [0, 0], liftBtn: [0, 0.03], beep: [0, 0.03], tvOn: [0, 0.05], tvOff: [0, 0.05], ui: [0, 0] };
+const VARY = { doorbell: [0, 0], bell: [0.02, 0.05], stepTile: STEP, stepWood: STEP, stepDeck: STEP, stepGrass: STEP, liftDing: [0, 0], liftBtn: [0, 0.03], beep: [0, 0.03], tvOn: [0, 0.05], tvOff: [0, 0.05], ui: [0, 0] };
 
 // ---------------------------------------------------------------- loops
 // S collects every started source so the loop can be stopped later.
@@ -289,7 +292,7 @@ function buildAmb() {
 function applyAmbient() {
   if (!amb) buildAmb();
   const { outdoor, open, night } = ambState;
-  const lvl = 0.05 + 0.95 * Math.max(outdoor, open * 0.55);
+  const lvl = ambMuted ? 0 : 0.05 + 0.95 * Math.max(outdoor, open * 0.55);
   const fc = 260 * Math.pow(12, Math.max(outdoor, open));               // 260 Hz shut in .. ~3 kHz outside
   const ck = night > 0.6 ? 0.006 : 0;
   if (Math.abs(lvl - amb.lvl) > 0.004 || Math.abs(fc - amb.fc) > 5 || ck !== amb.ck) {  // only on change
@@ -301,7 +304,24 @@ function applyAmbient() {
   armTimers();
 }
 function roadEvent() {
-  const v = { in: amb.road, end: 0, last: null }, t = ctx.currentTime + 0.05;
+  const v = { in: amb.road, end: 0, last: null }, t = ctx.currentTime + 0.05, pick = Math.random();
+  if (pick < 0.3) {                     // a car or bike engine passing: a low drone that swells, rises a little, then falls away
+    const len = rnd(3.5, 6), f = rnd(62, 96), bike = Math.random() < 0.45;
+    tone(v, 1, t, { type: 'sawtooth', f: f * (bike ? 1.9 : 1), f2: f * (bike ? 1.5 : 0.8), a: len * 0.45, d: len * 0.55, g: rnd(0.035, 0.055), lp: bike ? 900 : 480 });
+    tone(v, 1, t, { type: 'square', f: f * (bike ? 3.8 : 2), f2: f * (bike ? 3.0 : 1.6), a: len * 0.45, d: len * 0.55, g: 0.008, lp: 1200 });
+    burst(v, 1, t, { f: rnd(380, 520), f2: 300, q: 0.7, a: len * 0.45, d: len * 0.55, g: rnd(0.035, 0.05) });
+    return;
+  }
+  if (pick < 0.55) {                    // a car horn: two notes together, one or two presses
+    const f = rnd(400, 470), n = Math.random() < 0.4 ? 2 : 1, hold = rnd(0.18, 0.5);
+    for (let i = 0; i < n; i++) for (const m of [1, 1.25]) tone(v, 1, t + i * (hold + 0.16), { type: 'sawtooth', f: f * m, a: 0.012, hold, d: 0.09, g: rnd(0.022, 0.034), lp: 2400 });
+    return;
+  }
+  if (pick < 0.72) {                    // a scooter's beep-beep
+    const f = rnd(720, 860), n = 2 + (Math.random() < 0.4 ? 1 : 0);
+    for (let i = 0; i < n; i++) tone(v, 1, t + i * 0.17, { type: 'square', f, a: 0.006, hold: 0.07, d: 0.04, g: 0.016, lp: 2600 });
+    return;
+  }
   if (Math.random() < 0.8) {            // distant vehicle pass
     const len = rnd(3, 5.5), f = rnd(320, 520);
     burst(v, 1, t, { f, f2: f * 0.7, q: 0.7, a: len * 0.45, d: len * 0.55, g: rnd(0.04, 0.07) });
@@ -322,7 +342,7 @@ function birdEvent() {
   }
 }
 // Random events only run while audible: context running, page visible, sound enabled.
-const ambLive = () => ctx && amb && SFX.enabled && ctx.state === 'running' && visible();
+const ambLive = () => ctx && amb && !ambMuted && SFX.enabled && ctx.state === 'running' && visible();
 function arm(key, min, max, fn) {
   timers[key] = setTimeout(safe(() => {
     timers[key] = 0;
@@ -333,7 +353,7 @@ function arm(key, min, max, fn) {
 }
 function armTimers() {
   if (!ambLive()) return;
-  if (!timers.road) arm('road', 8, 25, roadEvent);
+  if (!timers.road) arm('road', 3.5, 11, roadEvent);
   if (!timers.bird) arm('bird', 4, 12, birdEvent);
 }
 function clearTimers() { for (const k in timers) { clearTimeout(timers[k]); timers[k] = 0; } }
@@ -427,6 +447,9 @@ export const SFX = {
     loops.set(id, L);                   // remembered even before unlock(); built once the context exists
     if (ctx) startLoop(L);
   }),
+
+  // outdoor ambience on or off, leaving every other sound alone
+  setAmbience: safe((on) => { ambMuted = !on; if (ctx && ambWanted) applyAmbient(); if (on) armTimers(); else clearTimers(); }),
 
   ambient: safe((state) => {
     for (const k in ambState) if (state && state[k] != null) ambState[k] = clamp01(state[k]);
