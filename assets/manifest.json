@@ -1,0 +1,872 @@
+{
+ "source": "polyhaven.com (CC0)",
+ "notes": [
+  "All files downloaded from dl.polyhaven.org via api.polyhaven.com; md5 and size of every download matched the API listing before any processing.",
+  "JPGs larger than 400 KB were re-encoded with ffmpeg (mjpeg, q:v 3, or q:v 5 if still over 700 KB) at the original 1024x1024 size: diffuse maps 4:2:0, normal/ARM maps 4:4:4, greyscale maps stay greyscale. Per-file details are in each entry under \"recompressed\". Geometry (.bin) and .gltf files are byte-identical to Poly Haven.",
+  "Texture maps: diff = sRGB base colour, nor = OpenGL-convention normal map (nor_gl), rough = linear greyscale roughness. All tile seamlessly.",
+  "Model bounding boxes are in glTF space (+Y up, metres), computed from POSITION accessor min/max with full node TRS matrices applied (translation, rotation, scale; none of these models actually has rotation or scale on any node).",
+  "total_bytes and file_count cover every file under assets/ except manifest.json itself."
+ ],
+ "textures": {
+  "floor_tile": {
+   "asset_id": "marble_01",
+   "name": "Marble 01",
+   "files": {
+    "diff": "tex/floor_tile/diff.jpg",
+    "nor": "tex/floor_tile/nor.jpg",
+    "rough": "tex/floor_tile/rough.jpg"
+   },
+   "real_size_m": 1.5,
+   "resolution_px": 1024,
+   "bytes": 507107
+  },
+  "wood_floor": {
+   "asset_id": "wood_floor",
+   "name": "Wood Floor",
+   "files": {
+    "diff": "tex/wood_floor/diff.jpg",
+    "nor": "tex/wood_floor/nor.jpg",
+    "rough": "tex/wood_floor/rough.jpg"
+   },
+   "real_size_m": 1.7,
+   "resolution_px": 1024,
+   "bytes": 299313,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 734493 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 423303 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 527754 bytes)"
+   }
+  },
+  "plaster": {
+   "asset_id": "white_stucco",
+   "name": "White Stucco",
+   "files": {
+    "diff": "tex/plaster/diff.jpg",
+    "nor": "tex/plaster/nor.jpg",
+    "rough": "tex/plaster/rough.jpg"
+   },
+   "real_size_m": 1.998,
+   "resolution_px": 1024,
+   "bytes": 715595,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 557550 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 932038 bytes)"
+   }
+  },
+  "walnut": {
+   "asset_id": "walnut_veneer",
+   "name": "Walnut Veneer",
+   "files": {
+    "diff": "tex/walnut/diff.jpg",
+    "nor": "tex/walnut/nor.jpg",
+    "rough": "tex/walnut/rough.jpg"
+   },
+   "real_size_m": 1.8,
+   "resolution_px": 1024,
+   "bytes": 254692,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 496596 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 442897 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 556628 bytes)"
+   }
+  },
+  "oak": {
+   "asset_id": "oak_veneer_01",
+   "name": "Oak Veneer 01",
+   "files": {
+    "diff": "tex/oak/diff.jpg",
+    "nor": "tex/oak/nor.jpg",
+    "rough": "tex/oak/rough.jpg"
+   },
+   "real_size_m": 1.83,
+   "resolution_px": 1024,
+   "bytes": 518713,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 641756 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 484844 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 yuvj444p (was 865194 bytes)"
+   }
+  },
+  "fabric": {
+   "asset_id": "hessian_380",
+   "name": "Hessian 380",
+   "files": {
+    "diff": "tex/fabric/diff.jpg",
+    "nor": "tex/fabric/nor.jpg",
+    "rough": "tex/fabric/rough.jpg"
+   },
+   "real_size_m": 0.274,
+   "resolution_px": 1024,
+   "bytes": 1155727,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 944914 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 1076074 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 956823 bytes)"
+   }
+  },
+  "granite": {
+   "asset_id": "granite_tile",
+   "name": "Granite Tile",
+   "files": {
+    "diff": "tex/granite/diff.jpg",
+    "nor": "tex/granite/nor.jpg",
+    "rough": "tex/granite/rough.jpg"
+   },
+   "real_size_m": 2.3,
+   "resolution_px": 1024,
+   "bytes": 413476,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 676597 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 592362 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 674755 bytes)"
+   }
+  },
+  "concrete": {
+   "asset_id": "concrete_wall_008",
+   "name": "Concrete Wall 008",
+   "files": {
+    "diff": "tex/concrete/diff.jpg",
+    "nor": "tex/concrete/nor.jpg",
+    "rough": "tex/concrete/rough.jpg"
+   },
+   "real_size_m": 2.71,
+   "resolution_px": 1024,
+   "bytes": 491783,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 623051 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 511519 bytes)"
+   }
+  },
+  "stucco": {
+   "asset_id": "plastered_wall",
+   "name": "Plastered Wall",
+   "files": {
+    "diff": "tex/stucco/diff.jpg",
+    "nor": "tex/stucco/nor.jpg",
+    "rough": "tex/stucco/rough.jpg"
+   },
+   "real_size_m": 2.0,
+   "resolution_px": 1024,
+   "bytes": 925931,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 617080 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 1072153 bytes)"
+   }
+  },
+  "asphalt": {
+   "asset_id": "clean_asphalt",
+   "name": "Clean Asphalt",
+   "files": {
+    "diff": "tex/asphalt/diff.jpg",
+    "nor": "tex/asphalt/nor.jpg",
+    "rough": "tex/asphalt/rough.jpg"
+   },
+   "real_size_m": 2.1,
+   "resolution_px": 1024,
+   "bytes": 471282,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 697630 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 776360 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 641634 bytes)"
+   }
+  },
+  "pavers": {
+   "asset_id": "concrete_pavers",
+   "name": "Concrete Pavers",
+   "files": {
+    "diff": "tex/pavers/diff.jpg",
+    "nor": "tex/pavers/nor.jpg",
+    "rough": "tex/pavers/rough.jpg"
+   },
+   "real_size_m": 1.92,
+   "resolution_px": 1024,
+   "bytes": 814214,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 757968 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 918300 bytes)"
+   }
+  },
+  "grass": {
+   "asset_id": "forrest_ground_01",
+   "name": "Forest Ground 01",
+   "files": {
+    "diff": "tex/grass/diff.jpg",
+    "nor": "tex/grass/nor.jpg",
+    "rough": "tex/grass/rough.jpg"
+   },
+   "real_size_m": 2.0,
+   "resolution_px": 1024,
+   "bytes": 1311816,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 833711 bytes)",
+    "nor": "ffmpeg mjpeg q:v 5 yuvj444p (was 1428763 bytes)"
+   }
+  },
+  "ground": {
+   "asset_id": "dense_sand",
+   "name": "Dense Sand",
+   "files": {
+    "diff": "tex/ground/diff.jpg",
+    "nor": "tex/ground/nor.jpg",
+    "rough": "tex/ground/rough.jpg"
+   },
+   "real_size_m": 1.8,
+   "resolution_px": 1024,
+   "bytes": 581532,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 681515 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 993025 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 476589 bytes)"
+   }
+  },
+  "bath_tile": {
+   "asset_id": "long_white_tiles",
+   "name": "Long White Tiles",
+   "files": {
+    "diff": "tex/bath_tile/diff.jpg",
+    "nor": "tex/bath_tile/nor.jpg",
+    "rough": "tex/bath_tile/rough.jpg"
+   },
+   "real_size_m": 1.27,
+   "resolution_px": 1024,
+   "bytes": 421274,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 619644 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 651009 bytes)",
+    "rough": "ffmpeg mjpeg q:v 3 gray (was 491268 bytes)"
+   }
+  },
+  "deck": {
+   "asset_id": "wooden_planks",
+   "name": "Wooden Planks",
+   "files": {
+    "diff": "tex/deck/diff.jpg",
+    "nor": "tex/deck/nor.jpg",
+    "rough": "tex/deck/rough.jpg"
+   },
+   "real_size_m": 2.0,
+   "resolution_px": 1024,
+   "bytes": 550974,
+   "recompressed": {
+    "diff": "ffmpeg mjpeg q:v 3 yuvj420p (was 489587 bytes)",
+    "nor": "ffmpeg mjpeg q:v 3 yuvj444p (was 705118 bytes)"
+   }
+  }
+ },
+ "models": {
+  "sofa": {
+   "asset_id": "Sofa_01",
+   "name": "Sofa 01",
+   "gltf": "models/sofa/Sofa_01_1k.gltf",
+   "bytes": 517935,
+   "triangles": 4101,
+   "bbox_min": [
+    -0.7781,
+    -0.0006,
+    -0.3612
+   ],
+   "bbox_max": [
+    0.7934,
+    0.7959,
+    0.2968
+   ],
+   "size_m": [
+    1.571,
+    0.797,
+    0.658
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z - backrest vertices sit at -z (top 20% of height averages 0.24 m behind the bbox centre)",
+   "nodes": 1,
+   "origin": "floor contact at y=-0.001; bbox centre x=0.008 z=-0.032",
+   "materials": [
+    {
+     "name": "Sofa_01",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "SUBSTITUTE: Poly Haven has no modern sofa. This is a classic two-cushion fabric settee with a dark carved-wood frame, only 1.57 m wide (2-seater size); scale x by about 1.35 for a 3-seater footprint or build the sofa procedurally with the 'fabric' texture. Fabric and wood share one material/texture set, so the fabric cannot be tinted separately. Origin is on the floor, centred in x, but 0.03 m forward of the bbox centre in z."
+  },
+  "armchair": {
+   "asset_id": "modern_arm_chair_01",
+   "name": "Modern Arm Chair 01",
+   "gltf": "models/armchair/modern_arm_chair_01_1k.gltf",
+   "bytes": 1600258,
+   "triangles": 8916,
+   "bbox_min": [
+    -0.4068,
+    0.0004,
+    -0.5755
+   ],
+   "bbox_max": [
+    0.4135,
+    1.0232,
+    0.4111
+   ],
+   "size_m": [
+    0.82,
+    1.023,
+    0.987
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z - backrest vertices sit at -z (top 20% of height averages 0.39 m behind the bbox centre)",
+   "nodes": 1,
+   "origin": "floor contact at y=0.000; bbox centre x=0.003 z=-0.082",
+   "materials": [
+    {
+     "name": "modern_arm_chair_01_legs",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    },
+    {
+     "name": "modern_arm_chair_01_pillow",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "recompressed_textures": {
+    "modern_arm_chair_01_legs_arm_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p",
+    "modern_arm_chair_01_legs_diff_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj420p",
+    "modern_arm_chair_01_legs_nor_gl_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p"
+   },
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Black leather cushions on a light wood frame; two materials (legs = frame, pillow = cushions). Origin on floor, centred in x, bbox centre is 0.08 m behind the origin in z."
+  },
+  "coffee_table": {
+   "asset_id": "modern_coffee_table_01",
+   "name": "Modern Coffee Table 01",
+   "gltf": "models/coffee_table/modern_coffee_table_01_1k.gltf",
+   "bytes": 997931,
+   "triangles": 4504,
+   "bbox_min": [
+    -0.3,
+    -0.0001,
+    -0.6007
+   ],
+   "bbox_max": [
+    0.3,
+    0.3899,
+    0.6012
+   ],
+   "size_m": [
+    0.6,
+    0.39,
+    1.202
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z assumed (symmetric); the LONG side runs along z: 0.60 m in x by 1.20 m in z, so rotate 90 degrees about y to lay it lengthwise along x",
+   "nodes": 1,
+   "origin": "floor contact at y=-0.000; bbox centre x=0.000 z=0.000",
+   "materials": [
+    {
+     "name": "modern_coffee_table_01",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "recompressed_textures": {
+    "modern_coffee_table_01_diff_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj420p"
+   },
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "SUBSTITUTE for round/oval: rectangular modern table, concrete-look top on wooden legs. coffee_table_round_01 exists on Poly Haven but is glass/chrome, not wood."
+  },
+  "dining_chair": {
+   "asset_id": "dining_chair_02",
+   "name": "Dining Chair 02",
+   "gltf": "models/dining_chair/dining_chair_02_1k.gltf",
+   "bytes": 921075,
+   "triangles": 22013,
+   "bbox_min": [
+    -0.2168,
+    0.0013,
+    -0.331
+   ],
+   "bbox_max": [
+    0.2168,
+    0.9747,
+    0.2454
+   ],
+   "size_m": [
+    0.434,
+    0.973,
+    0.576
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z - backrest vertices sit at -z (top 20% of height averages 0.21 m behind the bbox centre)",
+   "nodes": 1,
+   "origin": "floor contact at y=0.001; bbox centre x=0.000 z=-0.043",
+   "materials": [
+    {
+     "name": "dining_chair_02",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Tufted brown leather-look upholstered chair with dark legs. 22k triangles each: heavy if instanced six or more times, consider InstancedMesh or a procedural chair for distant views."
+  },
+  "side_table": {
+   "asset_id": "side_table_01",
+   "name": "Side Table 01",
+   "gltf": "models/side_table/side_table_01_1k.gltf",
+   "bytes": 505268,
+   "triangles": 2756,
+   "bbox_min": [
+    -0.275,
+    -0.0024,
+    -0.225
+   ],
+   "bbox_max": [
+    0.275,
+    0.5483,
+    0.225
+   ],
+   "size_m": [
+    0.55,
+    0.551,
+    0.45
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z assumed (Poly Haven/Blender -Y-front export convention); the table is symmetric in x and z",
+   "nodes": 1,
+   "origin": "floor contact at y=-0.002; bbox centre x=0.000 z=0.000",
+   "materials": [
+    {
+     "name": "side_table_01",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Light wood open cube table with two shelves, 0.55 x 0.55 x 0.45 m."
+  },
+  "plant_a": {
+   "asset_id": "potted_plant_02",
+   "name": "Potted Plant 02",
+   "gltf": "models/plant_a/potted_plant_02_1k.gltf",
+   "bytes": 2693149,
+   "triangles": 69806,
+   "bbox_min": [
+    -0.3967,
+    0.0001,
+    -0.4203
+   ],
+   "bbox_max": [
+    0.3045,
+    0.8412,
+    0.2371
+   ],
+   "size_m": [
+    0.701,
+    0.841,
+    0.657
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "none (organic); foliage leans toward -x and -z, pot axis is at the origin",
+   "nodes": 3,
+   "node_triangles": [
+    {
+     "name": "potted_plant_02_pot",
+     "triangles": 5184
+    },
+    {
+     "name": "potted_plant_02_leaves",
+     "triangles": 10692
+    },
+    {
+     "name": "potted_plant_02_dirt",
+     "triangles": 53930
+    }
+   ],
+   "origin": "floor contact at y=0.000; bbox centre x=-0.046 z=-0.092",
+   "materials": [
+    {
+     "name": "potted_plant_02_pot",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    },
+    {
+     "name": "potted_plant_02_leaves",
+     "alphaMode": "MASK",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Arrowhead-leaf plant in a terracotta pot, 0.84 m tall - the tallest potted plant under the 4.5 MB cap (potted_plant_01 is 1.35 m but 6.3 MB / 96k triangles). The 'potted_plant_02_dirt' node alone is 53,930 triangles: hide or remove it to drop the model to about 16k triangles. The leaves material is alphaMode MASK but its JPG base colour has no alpha channel; the separate greyscale cut-out map from Poly Haven is saved at textures/potted_plant_02_leaves_alpha_1k.jpg (NOT referenced by the .gltf) - assign it as material.alphaMap with alphaTest 0.5 if leaf edges show black.",
+   "extra_files": [
+    "models/plant_a/textures/potted_plant_02_leaves_alpha_1k.jpg"
+   ]
+  },
+  "plant_b": {
+   "asset_id": "potted_plant_04",
+   "name": "Potted Plant 04",
+   "gltf": "models/plant_b/potted_plant_04_1k.gltf",
+   "bytes": 957367,
+   "triangles": 8929,
+   "bbox_min": [
+    -0.0839,
+    0.0004,
+    -0.0839
+   ],
+   "bbox_max": [
+    0.0839,
+    0.2678,
+    0.1008
+   ],
+   "size_m": [
+    0.168,
+    0.267,
+    0.185
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "none (roughly radially symmetric)",
+   "nodes": 4,
+   "node_triangles": [
+    {
+     "name": "potted_plant_04_ground",
+     "triangles": 1380
+    },
+    {
+     "name": "potted_plant_04_dirt",
+     "triangles": 411
+    },
+    {
+     "name": "potted_plant_04_plant",
+     "triangles": 3394
+    },
+    {
+     "name": "potted_plant_04_pot",
+     "triangles": 3744
+    }
+   ],
+   "origin": "floor contact at y=0.000; bbox centre x=0.000 z=0.008",
+   "materials": [
+    {
+     "name": "potted_plant_04",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "recompressed_textures": {
+    "potted_plant_04_arm_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p",
+    "potted_plant_04_diff_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj420p",
+    "potted_plant_04_nor_gl_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p"
+   },
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Small haworthia-type succulent in a white ceramic pot, 0.27 m tall. Four nodes (ground, dirt, plant, pot) sharing one material."
+  },
+  "table_lamp": {
+   "asset_id": "industrial_pipe_lamp",
+   "name": "Industrial Pipe Lamp",
+   "gltf": "models/table_lamp/industrial_pipe_lamp_1k.gltf",
+   "bytes": 876531,
+   "triangles": 8626,
+   "bbox_min": [
+    -0.0915,
+    -0.0,
+    -0.1266
+   ],
+   "bbox_max": [
+    0.0915,
+    0.3641,
+    0.1355
+   ],
+   "size_m": [
+    0.183,
+    0.364,
+    0.262
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z - the shade and bulb lean toward +z",
+   "nodes": 3,
+   "node_triangles": [
+    {
+     "name": "industrial_pipe_lamp",
+     "triangles": 7606
+    },
+    {
+     "name": "industrial_pipe_lamp_bulb",
+     "triangles": 838
+    },
+    {
+     "name": "industrial_pipe_lamp_switch",
+     "triangles": 182
+    }
+   ],
+   "origin": "floor contact at y=-0.000; bbox centre x=-0.000 z=0.004",
+   "materials": [
+    {
+     "name": "industrial_pipe_lamp",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": true
+    },
+    {
+     "name": "industrial_pipe_lamp_glass",
+     "alphaMode": "BLEND",
+     "doubleSided": true,
+     "emissive": true
+    }
+   ],
+   "extensions_used": [
+    "KHR_materials_emissive_strength"
+   ],
+   "recompressed_textures": {
+    "industrial_pipe_lamp_arm_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p",
+    "industrial_pipe_lamp_diff_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj420p",
+    "industrial_pipe_lamp_nor_gl_1k.jpg": "ffmpeg mjpeg q:v 3 yuvj444p"
+   },
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "SUBSTITUTE: industrial pipe desk lamp (dark metal, exposed filament bulb), the nearest thing to a bedside lamp on Poly Haven; style is industrial rather than modern. Has an emissive texture and uses KHR_materials_emissive_strength (supported by three.js r170 GLTFLoader); the 'industrial_pipe_lamp_bulb' node uses a BLEND glass material - put a PointLight at about [0, 0.297, 0.065]."
+  },
+  "pendant_lamp": {
+   "asset_id": "modern_ceiling_lamp_01",
+   "name": "Modern Ceiling Lamp 01",
+   "gltf": "models/pendant_lamp/modern_ceiling_lamp_01_1k.gltf",
+   "bytes": 436065,
+   "triangles": 5602,
+   "bbox_min": [
+    -0.2158,
+    0.2211,
+    -0.2143
+   ],
+   "bbox_max": [
+    0.2159,
+    1.1726,
+    0.2173
+   ],
+   "size_m": [
+    0.432,
+    0.952,
+    0.432
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "none (radially symmetric)",
+   "nodes": 1,
+   "origin": "floor contact at y=0.221; bbox centre x=0.000 z=0.002",
+   "materials": [
+    {
+     "name": "modern_ceiling_lamp_01_glass",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    },
+    {
+     "name": "modern_ceiling_lamp_01",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    },
+    {
+     "name": "modern_ceiling_globe",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": true
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "EXTRA, not in the requested list: modern glass-globe pendant, added because no floor lamp exists. UNUSUAL ORIGIN: geometry spans y = 0.221 .. 1.173, so the origin is 0.22 m BELOW the globe and the ceiling mount is at y = 1.173 - to hang from a ceiling at height H set position.y = H - 1.1726. The globe material is emissive."
+  },
+  "vase": {
+   "asset_id": "ceramic_vase_01",
+   "name": "Ceramic Vase 01",
+   "gltf": "models/vase/ceramic_vase_01_1k.gltf",
+   "bytes": 418457,
+   "triangles": 10296,
+   "bbox_min": [
+    -0.1018,
+    0.0012,
+    -0.1018
+   ],
+   "bbox_max": [
+    0.1018,
+    0.4015,
+    0.1018
+   ],
+   "size_m": [
+    0.204,
+    0.4,
+    0.204
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "none (radially symmetric)",
+   "nodes": 1,
+   "origin": "floor contact at y=0.001; bbox centre x=0.000 z=-0.000",
+   "materials": [
+    {
+     "name": "ceramic_vase_01",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "White glazed ceramic vase, 0.40 m tall, 0.20 m diameter."
+  },
+  "books": {
+   "asset_id": "book_encyclopedia_set_01",
+   "name": "Book Encyclopedia Set 01",
+   "gltf": "models/books/book_encyclopedia_set_01_1k.gltf",
+   "bytes": 3261046,
+   "triangles": 67306,
+   "bbox_min": [
+    -0.0193,
+    -0.0,
+    -0.0621
+   ],
+   "bbox_max": [
+    0.532,
+    0.2374,
+    0.101
+   ],
+   "size_m": [
+    0.551,
+    0.237,
+    0.163
+   ],
+   "units": "metres",
+   "up_axis": "+y",
+   "front_axis_guess": "+z - spines face +z (cover geometry closes across the book thickness at +z, fore-edge is open at -z); the row runs along +x",
+   "nodes": 20,
+   "node_triangles": [
+    {
+     "name": "book_encyclopedia_set_01_book01",
+     "triangles": 3392
+    },
+    {
+     "name": "book_encyclopedia_set_01_book02",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book03",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book04",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book05",
+     "triangles": 3362
+    },
+    {
+     "name": "book_encyclopedia_set_01_book06",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book07",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book08",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book09",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book10",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book11",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book12",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book13",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book14",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book15",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book16",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book17",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book18",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book19",
+     "triangles": 3364
+    },
+    {
+     "name": "book_encyclopedia_set_01_book20",
+     "triangles": 3364
+    }
+   ],
+   "origin": "floor contact at y=-0.000; bbox centre x=0.256 z=0.019",
+   "materials": [
+    {
+     "name": "book_encyclopedia_set_01_cover",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    },
+    {
+     "name": "book_encyclopedia_set_01_paper",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "emissive": false
+    }
+   ],
+   "bbox_method": "accessor min/max + node TRS (no node rotations present)",
+   "note": "Row of 20 brown/gold encyclopedia volumes, one node each (about 3.4k triangles per book, 67k total - use a subset of nodes for cheap shelf dressing). UNUSUAL ORIGIN: the row starts at x = -0.02 and extends to x = +0.53 (origin at the first book, not the row centre); books stand upright, 0.237 m tall, spines at z = +0.101."
+  }
+ },
+ "total_bytes": 22618511,
+ "file_count": 111,
+ "missing": [
+  "marble (texture): Poly Haven has no white marble slab with grey veins - only marble_01 (ivory tiles, saved as floor_tile) and rough marble cliff/rock faces",
+  "floor_lamp (model): no floor lamp exists on Poly Haven (only desk, pendant, industrial wall and street lamps); the modern pendant was saved as pendant_lamp instead",
+  "bed (model): only GothicBed_01 (gothic four-poster, single mesh so the bedding cannot be separated), a rusty metal frame and an antique day bed - nothing modern",
+  "tv (model): only two vintage CRT sets (Television_01, television_02), no flat panel"
+ ],
+ "added_2026_12_29": {
+  "source": "polyhaven.com (CC0); md5 and size of every download matched the API listing",
+  "tex/lawn": "leafy_grass (Diffuse, nor_gl), re-encoded",
+  "tex/bark": "bark_brown_02 (Diffuse, nor_gl), re-encoded",
+  "tex/palm_bark": "palm_tree_bark (Diffuse, nor_gl), re-encoded",
+  "tex/leaves/rgba.png": "island_tree_02 leaves_diff + leaves_alpha merged into one RGBA image",
+  "tex/fronds/rgba.png": "jacaranda_tree leaves_diff + leaves_alpha merged into one RGBA image",
+  "tex/tufts/rgba.png": "grass_bermuda_01 Diffuse + Alpha merged into one RGBA image",
+  "models/shrub": "shrub_03 geometry (.bin unchanged; .gltf with material and texture references removed) and Diffuse + Alpha merged into rgba.png",
+  "models/covered_car": "covered_car (glTF and .bin unchanged; the three 1k textures re-encoded)"
+ }
+}

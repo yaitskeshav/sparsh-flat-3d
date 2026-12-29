@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparsh II flat C-1103 in 3D</title>
+<meta name="claude:search" content="Interactive 3D model of a three-bedroom apartment on the eleventh floor of a three-tower housing society, built from the builder's floor plan dimensions. Orbit the society, lift the roof for a dollhouse view, or walk through furnished rooms and click doors, lights, fans, the TV and the fridge. A time slider moves the real sun for the location and shows daylight, evening and night lighting, with cross-ventilation streamlines. Dark glass control panels over a full-screen WebGL scene; a home walkthrough or architectural visualiser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Layout idea: the 3D scene is the page. Controls float over it like the title block and
+     margin notes of an architect's sheet: hairlines, condensed caps, feet-and-inch figures. */
+  :root {
+    color-scheme: dark;
+    --ink: #0d1216;            /* panel ground */
+    --ink-2: #161d22;
+    --paper: #f3efe7;          /* primary text */
+    --mute: #a4adb3;           /* secondary text */
+    --line: rgba(243, 239, 231, 0.14);
+    --brass: #e2a23c;          /* accent, from the prospectus gold */
+    --clay: #a8574c;           /* the towers' terracotta */
+    --sky: #9fe3ff;            /* airflow */
+    --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --body: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #0a0e12; color: var(--paper); font: 400 14px/1.45 var(--body); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .glass { background: color-mix(in srgb, var(--ink) 82%, transparent); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border: 1px solid var(--line); }
+  .cap { font: 600 11px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mute); }
+
+  /* title block */
+  .title { position: fixed; left: 16px; top: 16px; padding: 12px 16px 13px; border-radius: 4px; max-width: min(340px, calc(100vw - 32px)); pointer-events: none; }
+  .title h1 { margin: 5px 0 4px; font: 700 40px/0.95 var(--display); letter-spacing: 0.01em; text-wrap: balance; }
+  .title h1 span { color: var(--brass); }
+  .title p { margin: 0; color: var(--mute); font-size: 13px; }
+
+  /* view switcher */
+  .modes { position: fixed; top: 16px; left: 372px; display: flex; gap: 2px; padding: 4px; border-radius: 4px; }
+  .modes button { border: 0; background: transparent; padding: 8px 13px; border-radius: 2px; font: 600 14px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+  .modes button:hover { color: var(--paper); }
+  .modes button[aria-pressed="true"] { background: var(--brass); color: #1b1408; }
+
+  /* right-hand panel */
+  .panel { position: fixed; right: 16px; top: 64px; bottom: 16px; width: 304px; border-radius: 4px; display: flex; flex-direction: column; overflow: hidden; transition: transform 0.3s ease; }
+  .panel.closed { transform: translateX(calc(100% + 20px)); }
+  .panel-scroll { overflow-y: auto; padding: 4px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .panel section { padding: 14px 0 15px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .panel section:last-child { border-bottom: 0; }
+  .panel h2 { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .panel h2 b { font: 600 11px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mute); }
+  .panel h2 i { font-style: normal; font-size: 12px; color: var(--mute); }
+  .clock { display: flex; align-items: baseline; gap: 10px; }
+  .clock output { font: 700 44px/0.9 var(--display); font-variant-numeric: tabular-nums; }
+  .clock small { color: var(--mute); font-size: 12px; line-height: 1.3; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: transparent; padding: 6px 10px; border-radius: 2px; font: 600 12px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); }
+  .chip:hover { border-color: var(--brass); }
+  .chip[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: #1b1408; }
+  .chip.ghost { color: var(--mute); }
+  select { background: var(--ink-2); border: 1px solid var(--line); border-radius: 2px; padding: 6px 8px; width: 100%; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
+  .facts dt { color: var(--mute); }
+  .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { margin: 0; font-size: 12.5px; color: var(--mute); }
+  .note b { color: var(--paper); font-weight: 500; }
+  #creditList a { color: var(--paper); text-decoration: underline; text-underline-offset: 2px; }
+  #creditList span { display: block; margin-top: 4px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--track, #334); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--track, #334); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%; background: var(--paper); border: 3px solid var(--brass); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--paper); border: 3px solid var(--brass); }
+  .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; margin-top: -6px; }
+  .switches { display: flex; flex-direction: column; gap: 2px; }
+  .switches h3 { margin: 8px 0 2px; font: 600 11px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); }
+  .sw { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; background: transparent; padding: 4px 0; text-align: left; width: 100%; font-size: 13px; }
+  .sw i { flex: none; width: 30px; height: 16px; border-radius: 8px; background: #3a4349; position: relative; transition: background 0.2s; }
+  .sw i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); transition: transform 0.2s; }
+  .sw[aria-pressed="true"] i { background: var(--brass); }
+  .sw[aria-pressed="true"] i::after { transform: translateX(14px); }
+  details summary { cursor: pointer; list-style: none; font: 600 12px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); padding: 4px 0; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "+ "; }
+  details[open] summary::before { content: "− "; }
+  .tools { position: fixed; right: 16px; top: 16px; display: flex; gap: 2px; padding: 4px; border-radius: 4px; z-index: 3; }
+  .tools button { border: 0; background: transparent; width: 34px; height: 32px; border-radius: 2px; display: grid; place-items: center; color: var(--mute); }
+  .tools button:hover { color: var(--paper); background: rgba(255, 255, 255, 0.06); }
+  .tools button[aria-pressed="true"] { color: var(--brass); }
+  .tools svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .reveal { position: fixed; right: 16px; bottom: 16px; padding: 8px 12px; border-radius: 4px; font: 600 12px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); opacity: 0.35; transition: opacity 0.2s; z-index: 4; }
+  .reveal:hover, .reveal:focus-visible { opacity: 1; color: var(--paper); }
+  .reveal[hidden] { display: none; }
+  /* "hide all panels": only the model, its pinned labels and the reveal button remain */
+  body.bare .title, body.bare .modes, body.bare .panel, body.bare .rooms, body.bare .corner, body.bare .card, body.bare .tools, body.bare .cross { display: none !important; }
+
+  /* rooms bar, compass, hint, card */
+  .rooms { position: fixed; left: 346px; right: 336px; bottom: 16px; margin: 0 auto; width: fit-content; max-width: calc(100vw - 682px); display: flex; gap: 4px; padding: 5px; border-radius: 4px; overflow-x: auto; scrollbar-width: none; }
+  .rooms[hidden] { display: none; }
+  .rooms button { border: 0; background: transparent; padding: 7px 10px; border-radius: 2px; font: 600 13px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+  .rooms button:hover { color: var(--paper); background: rgba(255, 255, 255, 0.06); }
+  .rooms .sep { align-self: center; padding: 0 6px 0 12px; border-left: 1px solid var(--line); font: 600 10px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; }
+  #lift { position: fixed; inset: 0; z-index: 8; background: #05070a; display: grid; place-items: center; opacity: 0; transition: opacity 0.45s; }
+  #lift.on { opacity: 1; }
+  #lift[hidden] { display: none; }
+  #lift div { text-align: center; }
+  #lift b { display: block; margin-top: 8px; font: 700 96px/1 var(--display); color: var(--brass); font-variant-numeric: tabular-nums; }
+  .corner { position: fixed; left: 16px; bottom: 16px; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
+  .compass { width: 74px; height: 74px; border-radius: 50%; position: relative; flex: none; }
+  .compass svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hint { padding: 8px 11px; border-radius: 4px; font-size: 12.5px; color: var(--mute); max-width: 290px; }
+  .hint b { color: var(--paper); font-weight: 500; }
+  .card { position: fixed; left: 16px; top: 150px; width: 300px; padding: 14px 16px; border-radius: 4px; display: flex; flex-direction: column; gap: 8px; }
+  .card[hidden] { display: none; }
+  .card h3 { margin: 0; font: 700 26px/1 var(--display); }
+  .card [hidden] { display: none; }
+  .card .dim { font: 600 18px/1.15 var(--display); color: var(--brass); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  .card p { margin: 0; font-size: 13px; color: var(--mute); }
+  .card button.x { position: absolute; right: 8px; top: 6px; border: 0; background: transparent; color: var(--mute); font-size: 18px; line-height: 1; padding: 4px 6px; }
+  #tip { position: fixed; z-index: 5; pointer-events: none; padding: 7px 10px; border-radius: 3px; font-size: 13px; transform: translate(14px, 16px); max-width: 260px; display: none; }
+  #tip b { display: block; font-weight: 600; }
+  #tip span { color: var(--mute); font-size: 12px; }
+
+  /* labels pinned to the model */
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .lb { position: absolute; left: 0; top: 0; will-change: transform; text-align: center; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+  .lb.room b { display: block; font: 600 13px/1.1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; color: #20262b; text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 2px #fff; }
+  .lb.room span { font: 600 13px/1.2 var(--display); color: #7a4a12; text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 2px #fff; font-variant-numeric: tabular-nums; }
+  .lb.site { padding: 3px 8px 4px; border-radius: 2px; background: rgba(13, 18, 22, 0.72); border: 1px solid var(--line); font: 600 12px/1 var(--display); letter-spacing: 0.12em; text-transform: uppercase; }
+  .lb.home { padding: 5px 10px 6px; border-radius: 2px; background: var(--brass); color: #1b1408; font: 700 14px/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: none; pointer-events: auto; cursor: pointer; border: 0; }
+  .lb.home::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 26px; background: var(--brass); }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0a0e12; z-index: 10; transition: opacity 0.6s; }
+  #loading div { text-align: center; }
+  #loading h2 { font: 700 34px/1 var(--display); margin: 0 0 8px; }
+  #loading p { color: var(--mute); margin: 0; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  .cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); pointer-events: none; display: none; }
+  body.walk .cross { display: block; }
+
+  @media (max-width: 1100px) {
+    .panel { width: min(304px, calc(100vw - 32px)); }
+    .modes { top: auto; bottom: 64px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); overflow-x: auto; }
+    .rooms { left: 16px; right: 16px; max-width: calc(100vw - 32px); }
+    .corner { bottom: 112px; }
+    .corner .hint { display: none; }
+    .title h1 { font-size: 30px; }
+    .card { top: auto; bottom: 120px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel, #loading, .sw i, .sw i::after { transition: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="3D model of the society and flat C-1103"></canvas>
+<div id="labels"></div>
+<div class="cross"></div>
+
+<header class="title glass">
+  <div class="cap">Shree Krishna Sparsh II · Dindoli, Surat</div>
+  <h1>Flat <span>C-1103</span></h1>
+  <p>3 BHK · 1,739 sq ft saleable · 11th floor · south-east corner of Tower C</p>
+</header>
+
+<nav class="modes glass" aria-label="View">
+  <button data-mode="society" aria-pressed="true">Society</button>
+  <button data-mode="tower" aria-pressed="false">Tower C</button>
+  <button data-mode="doll" aria-pressed="false">Dollhouse</button>
+  <button data-mode="plan" aria-pressed="false">Floor plan</button>
+  <button data-mode="walk" aria-pressed="false">Walk inside</button>
+  <button data-mode="grounds" aria-pressed="false">Walk grounds</button>
+</nav>
+
+<div class="tools glass" role="toolbar" aria-label="Screen">
+  <button id="panelToggle" aria-pressed="true" title="Show or hide the controls panel" aria-label="Controls panel"><svg viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M12.5 3.5v13"/></svg></button>
+  <button id="soundBtn" aria-pressed="true" title="Sound on or off (M)" aria-label="Sound"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5a7 7 0 0 1 0 10"/></svg></button>
+  <button id="hideBtn" title="Hide all panels (H)" aria-label="Hide all panels"><svg viewBox="0 0 20 20"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.3"/><path d="M3.5 16.5l13-13"/></svg></button>
+  <button id="fsBtn" aria-pressed="false" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 20 20"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg></button>
+</div>
+<button class="reveal glass" id="showBtn" hidden title="Show panels (H)">Show panels</button>
+<aside class="panel glass" id="panel" aria-label="Controls">
+  <div class="panel-scroll">
+    <section>
+      <h2><b>Sun and time</b><i id="dateLabel"></i></h2>
+      <div class="clock"><output id="clock">16:30</output><small id="sunLine"></small></div>
+      <input type="range" id="time" min="0" max="24" step="0.0833333" value="16.5" aria-label="Time of day">
+      <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div class="row" id="presets">
+        <button class="chip" data-t="7.75">Morning</button>
+        <button class="chip" data-t="12.6">Noon</button>
+        <button class="chip" data-t="17.7">Evening</button>
+        <button class="chip" data-t="21.5">Night</button>
+        <button class="chip ghost" id="play" aria-pressed="false">Play day</button>
+      </div>
+      <select id="month" aria-label="Date"></select>
+      <dl class="facts">
+        <dt>Sunrise · sunset</dt><dd id="riseSet"></dd>
+        <dt>Sun altitude</dt><dd id="alt"></dd>
+        <dt>Sun bearing</dt><dd id="azi"></dd>
+      </dl>
+      <p class="note" id="sunRooms"></p>
+    </section>
+
+    <section>
+      <h2><b>Home lighting</b><i id="lightCount"></i></h2>
+      <div class="row">
+        <button class="chip" id="sceneEvening">Evening scene</button>
+        <button class="chip" id="sceneAll">All on</button>
+        <button class="chip" id="sceneOff">All off</button>
+      </div>
+      <button class="sw" id="auto" aria-pressed="true"><span>Switch lights on automatically at dusk</span><i></i></button>
+      <details>
+        <summary>Every switch and appliance</summary>
+        <div class="switches" id="switches"></div>
+      </details>
+    </section>
+
+    <section>
+      <h2><b>Air and climate</b><i id="climMonth"></i></h2>
+      <button class="sw" id="air" aria-pressed="false"><span>Show cross-ventilation</span><i></i></button>
+      <button class="sw" id="rainBtn" aria-pressed="false"><span>Rain (monsoon weather)</span><i></i></button>
+      <div class="row">
+        <button class="chip" id="openAll">Open windows and doors</button>
+        <button class="chip" id="closeAll">Close all</button>
+      </div>
+      <dl class="facts">
+        <dt>Prevailing wind</dt><dd id="wind"></dd>
+        <dt>Typical high · low</dt><dd id="temp"></dd>
+        <dt>Rainfall</dt><dd id="rain"></dd>
+      </dl>
+      <p class="note" id="airNote"></p>
+    </section>
+
+    <section>
+      <h2><b>Display</b></h2>
+      <button class="sw" id="labelsBtn" aria-pressed="true"><span>Room names and dimensions</span><i></i></button>
+      <button class="sw" id="pathBtn" aria-pressed="true"><span>Sun path across the sky</span><i></i></button>
+      <button class="sw" id="flyBtn" aria-pressed="false"><span>Show the flyover as it stands today (under construction)</span><i></i></button>
+      <div class="cap">Performance</div>
+      <div class="row" id="power">
+        <button class="chip" data-p="battery" aria-pressed="false">Battery saver</button>
+        <button class="chip" data-p="balanced" aria-pressed="true">Balanced</button>
+        <button class="chip" data-p="best" aria-pressed="false">Best quality</button>
+      </div>
+      <p class="note" id="powerNote"></p>
+      <label class="cap" for="vol">Sound volume</label>
+      <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7" aria-label="Sound volume">
+      <p class="note">Room sizes, the unit layout, tower positions and north are taken from the prospectus. Furniture not drawn there, finishes and lighting are a proposed interior. The 2 ft ledges marked F.B. are shown as standing balconies. Climate figures are rounded monthly normals for Surat. Surroundings follow Google Maps imagery from 2026. The flyover is drawn finished on the surveyed pier lines, with its deck width and height assumed; the plan's north is about 9° west of true north, and the sun here uses true north.</p>
+      <details id="credits"><summary>Credits</summary><p class="note" id="creditList"></p></details>
+    </section>
+  </div>
+</aside>
+
+<nav class="rooms glass" id="rooms" aria-label="Rooms" hidden></nav>
+
+<div class="corner">
+  <div class="compass glass" aria-hidden="true">
+    <svg viewBox="-50 -50 100 100" id="compass">
+      <circle r="44" fill="none" stroke="rgba(243,239,231,.18)"/>
+      <g id="rose">
+        <path d="M0-38 L7 0 L0 6 L-7 0Z" fill="#e2a23c"/><path d="M0 38 L7 0 L0-6 L-7 0Z" fill="rgba(243,239,231,.35)"/>
+        <text y="-22" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="13" fill="#1b1408">N</text>
+        <g id="windArrow"><path d="M0-36 L5-47 L-5-47Z" fill="#9fe3ff"/></g>
+      </g>
+    </svg>
+  </div>
+  <div class="hint glass" id="hint"></div>
+</div>
+
+<aside class="card glass" id="card" hidden>
+  <button class="x" id="cardClose" aria-label="Close">×</button>
+  <div class="cap" id="cardCap"></div>
+  <h3 id="cardName"></h3>
+  <div class="dim" id="cardDim"></div>
+  <p id="cardNote"></p>
+  <div class="row"><button class="chip" id="cardGo">Stand in this room</button></div>
+</aside>
+
+<div id="lift" hidden><div><span class="cap">Lift</span><b id="liftText">G</b></div></div>
+<div id="tip" class="glass"><b></b><span></span></div>
+<div id="loading"><div><h2>Building C-1103</h2><p id="loadMsg">Laying out the society…</p></div></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
