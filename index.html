@@ -244,6 +244,7 @@
     <section>
       <h2><b>Display</b></h2>
       <button class="sw" id="labelsBtn" aria-pressed="true"><span>Room names and dimensions</span><i></i></button>
+      <button class="sw" id="hlBtn" aria-pressed="true"><span>Highlight and name items under the pointer</span><i></i></button>
       <button class="sw" id="pathBtn" aria-pressed="true"><span>Sun path across the sky</span><i></i></button>
       <button class="sw" id="flyBtn" aria-pressed="false"><span>Show the flyover as it stands today (under construction)</span><i></i></button>
       <div class="cap">Performance</div>
@@ -268,9 +269,11 @@
     <svg viewBox="-50 -50 100 100" id="compass">
       <circle r="44" fill="none" stroke="rgba(243,239,231,.18)"/>
       <g id="rose">
-        <path d="M0-38 L7 0 L0 6 L-7 0Z" fill="#e2a23c"/><path d="M0 38 L7 0 L0-6 L-7 0Z" fill="rgba(243,239,231,.35)"/>
-        <text y="-22" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="13" fill="#1b1408">N</text>
+        <path d="M0-23 L6 0 L0 5 L-6 0Z" fill="#e2a23c"/><path d="M0 23 L6 0 L0-5 L-6 0Z" fill="rgba(243,239,231,.35)"/>
         <g id="windArrow"><path d="M0-36 L5-47 L-5-47Z" fill="#9fe3ff"/></g>
+      </g>
+      <g font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="12.5" text-anchor="middle">
+        <text class="dir" data-a="0" x="0" y="-28.8" fill="#f0b24a">N</text><text class="dir" data-a="90" x="33" y="4.2" fill="#f3efe7">E</text><text class="dir" data-a="180" x="0" y="37.2" fill="#f3efe7">S</text><text class="dir" data-a="270" x="-33" y="4.2" fill="#f3efe7">W</text>
       </g>
     </svg>
   </div>

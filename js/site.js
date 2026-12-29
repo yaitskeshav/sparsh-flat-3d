@@ -67,6 +67,9 @@ export function buildSite(M) {
     for (const [x0, x1, z0, z1] of [[42.45, 44.4, 0, 5.9], [42.45, 44.4, 15.33, 27.2], [37.95, 42.45, 21.2, 27.2], [10.82, 20.82, 25.3, 27.2], [0.4, 5.82, 25.3, 27.2], [21.2, 29.63, 20.95, 25.3]]) u(M.slabGrey, x0, x1, -0.5, 0, z0, z1);
     for (const [x0, x1, z0, z1] of [[44.12, 44.4, 0, 5.9], [44.12, 44.4, 15.33, 27.2], [37.95, 44.12, 26.92, 27.2], [10.82, 20.82, 26.92, 27.2], [0.4, 5.82, 26.92, 27.2]]) u(M.slabGrey, x0, x1, 0, 0.3, z0, z1);
     for (const [x0, x1, z0, z1] of [[44.26, 44.3, 0, 5.9], [44.26, 44.3, 15.33, 27.2], [37.95, 44.3, 27.06, 27.1], [10.82, 20.82, 27.06, 27.1], [0.4, 5.82, 27.06, 27.1]]) { u(M.towerRail, x0, x1, 0.3, 3.6, z0, z1); u(M.steel, x0 - 0.05, x1 + 0.05, 3.6, 3.74, z0 - 0.05, z1 + 0.05); }
+    // AC outdoor units where each flat would keep them: outside the wash area, on the screened service ledge, over the bedroom 3 window, in the duct
+    const OD = M.odu || (M.odu = new THREE.MeshStandardMaterial({ color: '#deded8', roughness: 0.6 }));
+    u(OD, 21.55, 24.3, 0.65, 2.5, 25.45, 26.4); u(OD, 31.05, 33.8, 0.15, 2.0, 25.5, 26.45); u(M.slabGrey, 30.05, 37.56, -0.12, 0, 25.3, 26.9); u(OD, 0.75, 3.5, 7.7, 9.45, 25.5, 26.45); u(OD, 30.6, 33.35, 5.7, 7.55, -1.1, -0.15);
     // glazing
     const eDir = sx > 0 ? 0 : 1, sDir = sz > 0 ? 2 : 3;
     for (const [z0, z1] of [[0.5, 5.85], [15.4, 20.7]]) wins.push([sx * 42.5, y0 + 3.75, sz * ((z0 + z1) / 2 + GAP), z1 - z0, 7.5, eDir]);

@@ -18,6 +18,33 @@ export function furnish(flat, M) {
   const shadeMat = (dev, peak = 1.8) => { const m = M.S({ color: '#f3e7d2', emissive: '#ffcf8f', emissiveIntensity: 0, side: THREE.DoubleSide, roughness: 0.9 }); U.light(dev, k => { m.emissiveIntensity = peak * k; }); return m; };
   const toggler = id => () => toggleDev(id);
   const onoff = id => () => DEV[id].on ? 'Click to switch off' : 'Click to switch on';
+  const ftin = v => { const t = Math.round(v * 12); return `${Math.floor(t / 12)}'${t % 12}"`; };
+  // click handler that eases something between shut (0) and open (1)
+  const opener = (st, apply, obj, dur = 0.55, ev = 'wardrobe') => () => { st.open = !st.open; const k0 = st.k, k1 = st.open ? 1 : 0; tween({ dur, update: tt => { st.k = lerp(k0, k1, tt); apply(st.k); IA.dirty = true; } }); BUS.emit(ev, { obj, open: st.open }); };
+  // a drawer: front on local z = 0 facing +z, box behind it, pulling out along +z. fill(group, inner width, inner depth) puts things inside
+  function mkDrawer(x, y, z, ry, w, h, depth, name, fill, front, { travel = 1.25, pull = M.brass, liner = null } = {}) {
+    const root = grp(flat, x, y, z, ry), s = grp(root), Wm = M.whiteLam; root.userData.keep = true;
+    box(s, front, w - 0.03, h, 0.06, 0, 0, -0.03); if (pull) box(s, pull, Math.min(0.9, w * 0.5), 0.03, 0.035, 0, h - 0.14, 0.015);
+    const bh = Math.max(0.2, h - 0.3);
+    box(s, liner || Wm, w - 0.2, 0.04, depth, 0, 0.06, -0.06 - depth / 2); box(s, Wm, w - 0.2, bh, 0.04, 0, 0.06, -0.08 - depth);
+    for (const sx of [-1, 1]) box(s, Wm, 0.04, bh, depth, sx * (w / 2 - 0.12), 0.06, -0.06 - depth / 2);
+    if (fill) fill(grp(s, 0, 0.1, -0.06 - depth / 2), w - 0.3, depth - 0.1);
+    const st = { open: false, k: 0 };
+    interactive(root, { name, hint: () => st.open ? 'Click to push shut' : 'Click to pull open', click: opener(st, k => { s.position.z = travel * k; }, root) });
+    return root;
+  }
+  // a hinged door: closed, the leaf lies in the local xy-plane facing +z. hinge 'l' or 'r' as you face it, or 'b' for a drop-down flap
+  function mkDoor(x, y, z, ry, w, h, mat, name, { hinge = 'l', t = 0.06, ang = 1.7, deco, hint, dur = 0.6 } = {}) {
+    const base = grp(flat, x, y, z, ry), s = hinge === 'r' ? -1 : 1, piv = grp(base, hinge === 'b' ? 0 : -s * w / 2, 0, 0); base.userData.keep = true;
+    const leaf = box(piv, mat, w - 0.02, h, t, hinge === 'b' ? 0 : s * w / 2, 0, -t / 2); if (mat.transparent) leaf.castShadow = false;
+    if (deco) deco(piv, hinge === 'b' ? 0 : s * w / 2);
+    const st = { open: false, k: 0 };
+    interactive(base, { name, hint: () => st.open ? 'Click to close' : (hint || 'Click to open'), click: opener(st, k => { if (hinge === 'b') piv.rotation.x = 1.5 * k; else piv.rotation.y = -s * ang * k; }, base, dur) });
+    return base;
+  }
+  const stack = (c, mat, n, r, x, z) => { for (let i = 0; i < n; i++) cyl(c, mat, r, r * 0.6, 0.05, x, i * 0.048, z, 20); };
+  const tumblers = (c, n, x, z, dx) => { for (let i = 0; i < n; i++) cyl(c, M.glassCab, 0.1, 0.08, 0.32, x + i * dx, 0, z, 10); };
+
   for (const [r, n] of [['toiN', 'Attached toilet exhaust fan'], ['toiS', 'Master toilet exhaust fan'], ['toiC', 'Common toilet exhaust fan']]) device('exh.' + r, n, r, 'exhaust');
 
   /* ---------- generic pieces ---------- */
@@ -59,19 +86,115 @@ export function furnish(flat, M) {
     collider(X0 - 0.05, ZF - 0.05, X1 + 0.05, ZB + 0.05); collider(X0 - 0.05, ZN - 0.05, XF + 0.05, ZF);
   }
 
+
+  /* ---------- master bedroom work corner: motorised sit-stand desk, monitor, laptop, ergonomic chair ---------- */
+  function workCorner() {
+    const cx = 32.3, cz = 19.7, TW = 4.0, TD = 2.0, SIT = 2.38, STAND = 3.72, wood = M.walnut, blk = M.blackMatte, alu = M.S({ color: '#c9ccd0', metalness: 0.9, roughness: 0.32, envMapIntensity: 0.9 });
+    const dl = device('bedSE.desk', 'Desk lights', 'bedSE'), gm = U.glow(dl, '#ffe2b8', 5); U.point(dl, cx, 4.5, cz - 0.3, 9, 3.0, '#ffe6c4');
+    const scr = device('workstation', 'Monitor and laptop', 'bedSE', 'screen');
+    // wallpaper shared by both screens: a soft dune gradient with a dock
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 512, 288);
+    gr.addColorStop(0, '#1b2a55'); gr.addColorStop(0.45, '#7b4a8c'); gr.addColorStop(0.75, '#e2876a'); gr.addColorStop(1, '#f7c98b'); x.fillStyle = gr; x.fillRect(0, 0, 512, 288);
+    for (let i = 0; i < 4; i++) { x.fillStyle = `rgba(${20 + i * 14},${18 + i * 10},${48 + i * 12},${0.34 + i * 0.1})`; x.beginPath(); x.moveTo(0, 288); for (let px = 0; px <= 512; px += 16) x.lineTo(px, 210 - i * 26 + Math.sin(px * 0.012 + i * 1.7) * (26 - i * 4) + i * 34); x.lineTo(512, 288); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,0.22)'; x.beginPath(); x.roundRect(156, 258, 200, 22, 8); x.fill(); for (let i = 0; i < 8; i++) { x.fillStyle = ['#5ac8fa', '#ffcc00', '#ff5e57', '#34c759', '#af52de', '#ff9f0a', '#e5e5ea', '#0a84ff'][i]; x.beginPath(); x.roundRect(164 + i * 23.5, 261, 16, 16, 4); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(0, 0, 512, 10); x.fillStyle = 'rgba(20,20,30,0.75)'; x.font = '600 8px sans-serif'; x.fillText('Finder   File   Edit   View   Go   Window   Help', 16, 8);
+    const wall = new THREE.CanvasTexture(cv); wall.colorSpace = THREE.SRGBColorSpace; wall.anisotropy = 4;
+    const sm = new THREE.MeshStandardMaterial({ color: '#06070a', roughness: 0.16, metalness: 0.3, envMapIntensity: 0.6, emissive: '#ffffff', emissiveMap: wall, emissiveIntensity: 0 });
+    scr.fx.push(k => { sm.emissiveIntensity = 1.25 * k; sm.color.set(k > 0.02 ? '#000000' : '#06070a'); });
+    const screenL = U.point(scr, cx, 4.0, cz - 0.6, 6, 1.6, '#c8b4ff');
+
+    // fixed base: two T-feet and the outer stage of each lifting column
+    const base = grp(flat);
+    for (const sx of [-1, 1]) { rbox(base, blk, 0.26, 0.09, 1.9, cx + sx * 1.45, 0, cz, 0.03, 2); box(base, blk, 0.27, 1.72, 0.2, cx + sx * 1.45, 0.09, cz); }
+    bake(base);
+    // everything that rides up and down with the top
+    const rise = grp(flat, cx, SIT, cz); rise.userData.keep = true;
+    for (const sx of [-1, 1]) { box(rise, alu, 0.2, 2.1, 0.14, sx * 1.45, -2.18, 0); box(rise, blk, 0.3, 0.07, 1.5, sx * 1.45, -0.15, 0); }
+    box(rise, blk, 2.9, 0.07, 0.14, 0, -0.15, 0.3); box(rise, blk, 2.6, 0.18, 0.42, 0, -0.35, 0.7);                                        // crossbar and cable tray
+    rbox(rise, wood, TW, 0.1, TD, 0, -0.1, 0, 0.035, 3);
+    const pad = grp(rise, 1.35, -0.19, -TD / 2 + 0.06); box(pad, blk, 0.6, 0.09, 0.14, 0, 0, 0); box(pad, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.18, 0.045, 0.01, -0.16, 0.022, -0.072); for (let i = 0; i < 3; i++) box(pad, M.steel, 0.07, 0.045, 0.01, 0.02 + i * 0.1, 0.022, -0.072);
+    const strip = box(rise, gm, TW - 0.5, 0.025, 0.03, 0, -0.13, TD / 2 - 0.05); strip.castShadow = false;                                // glow along the back edge
+    box(rise, M.S({ color: '#2b2e33', roughness: 0.95 }), 2.7, 0.012, 1.05, 0.1, 0, -0.38).castShadow = false;                            // felt desk mat
+    // 27-inch monitor on a slim stand, screen toward the chair (north)
+    const mon = grp(rise, 0.25, 0, 0.5); box(mon, alu, 0.75, 0.03, 0.55, 0, 0, 0.08); cyl(mon, alu, 0.05, 0.05, 0.85, 0, 0.03, 0.14, 12);
+    rbox(mon, blk, 2.02, 1.18, 0.07, 0, 0.55, 0.02, 0.02, 2); const ms = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.1), sm); ms.position.set(0, 1.14, -0.016); ms.rotation.y = PI; mon.add(ms);
+    cyl(mon, blk, 0.035, 0.035, 1.5, 0, 0, 0, 10).rotation.z = PI / 2; mon.children[mon.children.length - 1].position.set(0, 1.78, -0.06); box(mon, gm, 1.4, 0.012, 0.03, 0, 1.745, -0.07).castShadow = false;   // monitor light bar
+    interactive(mon, { name: '27-inch monitor', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
+    // laptop on a stand, lid open, angled toward the chair
+    const lap = grp(rise, -1.32, 0, 0.32, -0.42); for (const sx of [-1, 1]) { box(lap, alu, 0.05, 0.03, 0.7, sx * 0.38, 0, 0); const leg = box(lap, alu, 0.05, 0.42, 0.04, sx * 0.38, 0, 0.3); leg.rotation.x = -0.25; }
+    const deck = grp(lap, 0, 0.36, 0.02); deck.rotation.x = 0.2; rbox(deck, alu, 1.02, 0.045, 0.72, 0, 0, 0, 0.015, 2); box(deck, M.S({ color: '#17181b', roughness: 0.7 }), 0.9, 0.006, 0.36, 0, 0.045, 0.08); box(deck, M.S({ color: '#b9bcc0', roughness: 0.4, metalness: 0.6 }), 0.36, 0.004, 0.22, 0, 0.046, -0.22);
+    const lid = grp(deck, 0, 0.045, 0.36); lid.rotation.x = -0.3; rbox(lid, alu, 1.02, 0.7, 0.025, 0, 0, 0, 0.012, 2); const ls = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6), sm); ls.position.set(0, 0.36, -0.014); ls.rotation.y = PI; lid.add(ls);
+    interactive(lap, { name: 'MacBook on a stand', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
+    // keyboard, mouse, mug, notebook, small plant
+    rbox(rise, alu, 0.95, 0.03, 0.36, 0.1, 0.012, -0.42, 0.012, 2); box(rise, M.S({ color: '#f2f2f0', roughness: 0.5 }), 0.86, 0.008, 0.28, 0.1, 0.042, -0.42);
+    const mouse = sph(rise, M.S({ color: '#f4f4f2', roughness: 0.35 }), 0.11, 0.95, 0.03, -0.42, 0.8, 0.42, 1.3, 14);
+    cyl(rise, M.ceramic, 0.12, 0.1, 0.3, 1.55, 0, -0.1, 16); rbox(rise, M.cushTerra, 0.55, 0.05, 0.75, -1.2, 0, -0.5, 0.01, 1).rotation.y = 0.2; cyl(rise, blk, 0.012, 0.012, 0.5, -0.85, 0.02, -0.5, 6).rotation.x = PI / 2;
+    cyl(rise, M.potWhite, 0.16, 0.12, 0.26, 1.6, 0, 0.62, 14); for (let i = 0; i < 7; i++) { const lf = sph(rise, i % 2 ? M.leaf : M.leafDark, 0.09, 1.6 + Math.cos(i * 0.9) * 0.1, 0.3 + (i % 3) * 0.07, 0.62 + Math.sin(i * 0.9) * 0.1, 1, 1.7, 1, 8); lf.rotation.z = Math.cos(i) * 0.5; }
+    const hs = grp(rise, -1.72, 0, -0.2); cyl(hs, blk, 0.2, 0.22, 0.03, 0, 0, 0, 16); cyl(hs, blk, 0.025, 0.025, 0.85, 0, 0.03, 0, 8);                      // headphone stand
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 20, PI), blk); band.position.set(0, 0.86, 0); hs.add(band); for (const sx of [-1, 1]) { const cup = cyl(hs, blk, 0.16, 0.16, 0.1, 0, 0, 0, 16); cup.rotation.z = PI / 2; cup.position.set(sx * 0.3, 0.78, 0); }
+    const st = { open: false, k: 0 }, lift = opener(st, k => { rise.position.y = lerp(SIT, STAND, k); }, rise, 2.6, 'motor');
+    interactive(rise, { name: 'Motorised sit-stand desk', hint: () => st.open ? `Standing height ${ftin(STAND)} · click to lower` : `Sitting height ${ftin(SIT)} · click to raise`, click: () => { lift(); setTimeout(() => BUS.emit('motor', { obj: rise, open: false, done: true }), 2700); } });
+    collider(cx - TW / 2 - 0.05, cz - TD / 2 - 0.05, cx + TW / 2 + 0.05, 20.77);
+    // on the wall: an oak shelf with a glow under it, books, a plant and two prints
+    const w = grp(flat); rbox(w, M.oak, 3.6, 0.1, 0.68, cx, 5.55, 20.42, 0.03, 1); booksUp(w, cx - 1.5, 5.65, 20.42, 7); cyl(w, M.potTerra, 0.2, 0.15, 0.3, cx + 1.3, 5.65, 20.42, 14); for (let i = 0; i < 8; i++) sph(w, i % 2 ? M.leaf : M.leafDark, 0.13, cx + 1.3 + Math.cos(i * 0.8) * 0.16, 6.0 + (i % 3) * 0.12, 20.42 + Math.sin(i * 0.8) * 0.12, 1, 1.5, 1, 8);
+    rbox(w, blk, 0.5, 0.62, 0.42, cx + 0.45, 5.65, 20.45, 0.06, 2); cyl(w, M.S({ color: '#3a3d42', roughness: 0.6 }), 0.17, 0.17, 0.02, cx + 0.45, 5.86, 20.23, 20).rotation.x = PI / 2;                      // small speaker
+    bake(w); I(w, 'Desk shelf');
+    const ss = box(flat, gm, 3.3, 0.025, 0.03, cx, 5.52, 20.2); ss.castShadow = false;
+    frame(31.2, 4.35, 20.74, PI, 1.1, 1.5, M.art[4], 'Framed print', M.oak); frame(30.1, 4.4, 19.6, PI / 2, 1.2, 1.6, M.art[5], 'Framed print', M.black);
+    // ergonomic task chair: five-star base on castors, gas lift, mesh seat and back, lumbar pad, headrest, arms
+    const c = grp(flat, cx - 0.1, 0, 17.6, 0.22), mesh = M.S({ color: '#202327', roughness: 0.92 }), shell = M.S({ color: '#111214', roughness: 0.55, metalness: 0.2 });
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.3, lg = box(c, shell, 1.05, 0.08, 0.13, Math.cos(a) * 0.52, 0.2, Math.sin(a) * 0.52); lg.rotation.y = -a; lg.rotation.z = 0; sph(c, shell, 0.1, Math.cos(a) * 1.02, 0.1, Math.sin(a) * 1.02, 1, 1, 1, 10); }
+    cyl(c, alu, 0.07, 0.07, 1.0, 0, 0.26, 0, 12); cyl(c, shell, 0.11, 0.11, 0.35, 0, 0.26, 0, 12); box(c, shell, 0.7, 0.14, 0.8, 0, 1.24, 0);
+    rbox(c, mesh, 1.55, 0.2, 1.5, 0, 1.38, 0.05, 0.09, 3);
+    box(c, shell, 0.16, 1.5, 0.1, 0, 1.3, -0.78).rotation.x = -0.1;                                                                              // spine
+    for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.2, pnl = rbox(c, mesh, 0.36, 1.85, 0.06, Math.sin(a) * 1.7, 1.75, -0.95 + (1 - Math.cos(a)) * 1.7, 0.03, 2); pnl.rotation.set(-0.12, -a, 0, 'YXZ'); }
+    rbox(c, M.S({ color: '#33373d', roughness: 0.9 }), 1.2, 0.5, 0.1, 0, 2.1, -0.84, 0.05, 2).rotation.x = -0.1; rbox(c, mesh, 0.95, 0.46, 0.14, 0, 3.72, -1.08, 0.07, 2).rotation.x = -0.05; box(c, shell, 0.1, 0.3, 0.07, 0, 3.5, -1.08);
+    for (const sx of [-1, 1]) { box(c, shell, 0.08, 0.75, 0.1, sx * 0.86, 1.4, 0); rbox(c, shell, 0.24, 0.07, 0.95, sx * 0.86, 2.15, 0.08, 0.03, 2); }
+    bake(c); I(c, 'Ergonomic task chair', 'Mesh back with lumbar support, headrest and adjustable arms');
+  }
+
+  /* ---------- AC outdoor units, each where its pipe run is short and it can be reached for service ---------- */
+  function outdoorUnits() {
+    const body = M.S({ color: '#e2e2dc', roughness: 0.55, metalness: 0.1, envMapIntensity: 0.8 }), dark = M.S({ color: '#16171a', roughness: 0.8 }), lag = M.S({ color: '#efefec', roughness: 0.8 });
+    const unit = (x, y, z, ry, dev, room, where, bracket) => {
+      const g = grp(flat, x, y, z, ry), W = 2.75, Hh = 1.85, Dp = 0.95, fx = -0.42, fy = 0.12 + Hh / 2, fz = Dp / 2;     // fan side faces local +z, wall behind
+      for (const sx of [-1, 1]) box(g, M.steel, 0.14, 0.12, Dp + 0.2, sx * 0.95, 0, 0);
+      rbox(g, body, W, Hh, Dp, 0, 0.12, 0, 0.04, 2); box(g, body, W + 0.05, 0.04, Dp + 0.05, 0, 0.12 + Hh, 0);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.02, 36), dark); disc.rotation.x = PI / 2; disc.position.set(fx, fy, fz + 0.002); g.add(disc);
+      for (let i = 1; i <= 5; i++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(0.15 * i, 0.011, 5, 40), body); rg.position.set(fx, fy, fz + 0.045); g.add(rg); }
+      for (let i = 0; i < 8; i++) { const sp = box(g, body, 1.55, 0.018, 0.018, 0, 0, 0); sp.position.set(fx, fy, fz + 0.045); sp.rotation.z = i * PI / 8; }
+      for (let i = 0; i < 9; i++) box(g, dark, 0.5, 0.02, 0.01, 0.98, 0.42 + i * 0.15, fz + 0.004);                                          // louvres beside the fan
+      box(g, M.steel, 0.3, 0.16, 0.012, 1.0, 0.2, fz + 0.004); box(g, body, 0.08, 0.6, 0.5, W / 2 + 0.04, 0.3, -0.1);                       // rating plate, valve cover
+      for (const [r, dy] of [[0.05, 0.62], [0.035, 0.48]]) { const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(W / 2 + 0.06, dy, -0.1), new THREE.Vector3(W / 2 + 0.26, dy + 0.1, -0.2), new THREE.Vector3(W / 2 + 0.26, dy + 0.5, -Dp / 2 - 0.18)]), 12, r, 8), lag); g.add(tube); }
+      if (bracket) for (const sx of [-1, 1]) { box(g, M.steel, 0.1, 0.1, Dp + 0.5, sx * 0.95, -0.1, -0.2); const br = box(g, M.steel, 0.08, 1.2, 0.08, sx * 0.95, -1.0, -0.5); br.rotation.x = -0.75; }
+      const fan = grp(g, fx, fy, fz + 0.02); fan.userData.keep = true; cyl(fan, body, 0.14, 0.14, 0.04, 0, 0, 0, 12).rotation.x = PI / 2; for (let i = 0; i < 3; i++) { const bl = box(fan, M.S({ color: '#c9c9c3', roughness: 0.6 }), 0.62, 0.26, 0.012, 0, 0, 0); bl.position.set(Math.cos(i * 2.094) * 0.4, Math.sin(i * 2.094) * 0.4 - 0.13, 0); bl.rotation.z = i * 2.094; }
+      const d = DEV[dev]; ANIM.push(dt => { if (!d.on) return false; fan.rotation.z -= dt * 14; return true; });
+      bake(g); interactive(g, { name: `Outdoor unit · ${room} AC`, hint: () => (d.on ? 'Running · ' : '') + where });
+    };
+    // living room: hung outside the wash-area parapet, with the pipe trunk running along the wash-area wall
+    unit(22.9, 0.55, 25.92, 0, 'living.ac', 'living room', 'Bracketed outside the wash-area parapet, reached by leaning over it', true);
+    const tr = grp(flat); box(tr, M.plastic, 0.22, 0.2, 2.05, 21.31, 7.8, 23.88); box(tr, M.plastic, 0.22, 5.6, 0.2, 21.31, 2.2, 24.8); box(tr, M.plastic, 0.3, 0.2, 0.2, 21.45, 2.2, 24.95); bake(tr); I(tr, 'AC pipe trunking', 'Refrigerant and drain pipes from the living room AC to its outdoor unit');
+    // master bedroom: on a grating in the screened service ledge behind the master toilet
+    const led = grp(flat); box(led, dark, 7.3, 0.06, 1.5, 33.8, -0.06, 26.1); for (let i = 0; i < 12; i++) box(led, M.steel, 0.03, 0.02, 1.5, 30.4 + i * 0.62, 0.0, 26.1); bake(led); I(led, 'Service ledge', 'Grated ledge behind the jali screen, outside the master toilet');
+    unit(32.4, 0.02, 25.95, 0, 'bedSE.ac', 'master bedroom', 'On the screened service ledge outside the master toilet', false);
+    // bedroom 3: hung over its window head, under the slab above
+    unit(2.1, 7.6, 25.95, 0, 'bedW.ac', 'bedroom 3', 'Bracketed above the window head, under the balcony slab above', true);
+    // bedroom 2: on the north wall in the open duct between the two wings
+    unit(32.0, 5.6, -0.62, PI, 'bedNE.ac', 'bedroom 2', 'Bracketed in the duct between the wings, behind the indoor unit', true);
+  }
   function bed(x, z, ry, w, L, name, { frame = M.walnut, head = M.sofaDark, duvet = M.beddingGrey, throwM = M.throwTerra, cush = [] } = {}) {
     const g = grp(flat, x, 0, z, ry);                     // head toward local -z
-    legs4(g, M.black, w + 0.2, L + 0.1, 0.35, 0.07, 0.3);
-    rbox(g, frame, w + 0.35, 0.75, L + 0.25, 0, 0.3, 0, 0.06);
+    legs4(g, M.black, w, L, 0.35, 0.07, 0.3);
+    rbox(g, frame, w + 0.1, 0.75, L + 0.08, 0, 0.3, 0, 0.05);
     rbox(g, M.linen, w, 0.8, L, 0, 1.0, 0, 0.14);
-    const hw = w + 1.0, n = 7;
-    for (let i = 0; i < n; i++) rbox(g, head, hw / n - 0.03, 3.5, 0.32, -hw / 2 + hw / n * (i + 0.5), 0.4, -L / 2 - 0.22, 0.1);
+    const hw = w + 0.1, n = 6;
+    for (let i = 0; i < n; i++) rbox(g, head, hw / n - 0.03, 3.5, 0.2, -hw / 2 + hw / n * (i + 0.5), 0.4, -L / 2 - 0.14, 0.07);
     for (const s of [-1, 1]) rbox(g, M.linen, w / 2 - 0.3, 1.25, 0.45, s * w / 4, 1.85, -L / 2 + 0.55, 0.2).rotation.x = -0.35;
     for (const [cx, mat, sz] of cush) rbox(g, mat, sz || 1.2, (sz || 1.2) * 0.85, 0.4, cx, 1.9, -L / 2 + 1.15, 0.18).rotation.x = -0.5;
-    rbox(g, duvet, w + 0.25, 0.32, L * 0.64, 0, 1.72, L * 0.18, 0.14);
-    rbox(g, M.linen, w + 0.25, 0.1, 0.9, 0, 2.0, L * 0.18 - L * 0.32 + 0.4, 0.05);
-    rbox(g, throwM, w + 0.35, 0.1, 1.4, 0, 2.03, L / 2 - 1.3, 0.05);
-    bake(g); I(g, name, 'Bed position follows the prospectus plan'); foot(x, z + 0, ry, w + 0.4, L + 0.6);
+    rbox(g, duvet, w + 0.08, 0.32, L * 0.64, 0, 1.72, L * 0.18, 0.14);
+    rbox(g, M.linen, w + 0.08, 0.1, 0.9, 0, 2.0, L * 0.18 - L * 0.32 + 0.4, 0.05);
+    rbox(g, throwM, w + 0.1, 0.1, 1.4, 0, 2.03, L / 2 - 1.3, 0.05);
+    bake(g); I(g, name, 'Mattress size; the frame and headboard add about 3 inches'); g.userData.ia.dim = `${ftin(w)} × ${ftin(L)}`; g.userData.ia.dimCap = 'Mattress · width × length'; foot(x, z + 0, ry, w + 0.15, L + 0.35);
   }
   function nightstand(x, z, ry, mat = M.walnut) {
     const g = grp(flat, x, 0, z, ry);
@@ -204,9 +327,11 @@ export function furnish(flat, M) {
       box(pg, M.black, 0.035, 1.7, 0.03, (i ? -1 : 1) * (w / 4 - 0.14), 2.9, 0.04);
       doors.push(pg);
     }
-    const st = { open: false, k: 0 }, x0 = doors[0].position.x, x1 = doors[1].position.x;
-    const apply = k => { st.k = k; doors[0].position.x = lerp(x0, x1, k * 0.96); IA.dirty = true; };
-    interactive(g, { name, hint: () => st.open ? 'Click to slide shut' : 'Click to slide open', click: () => { st.open = !st.open; const k0 = st.k, k1 = st.open ? 1 : 0; tween({ dur: 0.9, update: tt => apply(lerp(k0, k1, tt)) }); BUS.emit('wardrobe', { obj: g }); } });
+    const x0 = doors[0].position.x, x1 = doors[1].position.x, kk = [0, 0], want = [0, 0];
+    const place = () => { doors[0].position.x = lerp(x0, x1, kk[0] * 0.96); doors[1].position.x = lerp(x1, x0, kk[1] * 0.96); IA.dirty = true; };
+    const slideDoor = i => { want[i] = want[i] ? 0 : 1; if (want[i]) want[1 - i] = 0; const from = [...kk]; tween({ dur: 0.9, update: tt => { kk[0] = lerp(from[0], want[0], tt); kk[1] = lerp(from[1], want[1], tt); place(); } }); BUS.emit('wardrobe', { obj: g }); };
+    doors.forEach((pg, i) => interactive(pg, { name: `${name} · ${i ? 'right' : 'left'} door`, hint: () => want[i] ? 'Click to slide shut' : 'Click to slide open', click: () => slideDoor(i) }));
+    interactive(g, { name, hint: 'Click either door to slide it across the other' });
   }
 
   /* =====================================================================
@@ -250,11 +375,6 @@ export function furnish(flat, M) {
     books(g, 0.2, 1.32, 0.7, 3, 0.4); box(g, M.brass, 0.5, 0.03, 0.5, -0.2, 1.32, -0.6); cyl(g, M.ceramic, 0.14, 0.11, 0.2, -0.2, 1.35, -0.6, 14);
     plant(16.3, 19.2, 'small', 1, M.potChar, 1.32);
     bake(g); I(g, 'Oval coffee table'); collider(14.3, 18.2, 18.3, 20.2);
-    const a = grp(flat, 12.3, 0, 13.75, PI / 2 + 0.5);                     // accent chair by the art wall
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(a, M.oak, 0.06, 0.05, 0.5, sx * 1.05, 0, sz * 1.1, 8);
-    rbox(a, M.cushSage, 2.5, 0.6, 2.6, 0, 0.5, 0, 0.15); rbox(a, M.cushSage, 2.5, 1.7, 0.5, 0, 0.9, -1.1, 0.2).rotation.x = -0.15;
-    for (const sx of [-1, 1]) rbox(a, M.cushSage, 0.4, 1.0, 2.4, sx * 1.1, 0.8, 0, 0.14);
-    bake(a); I(a, 'Accent chair'); collider(10.95, 12.3, 13.7, 15.3);
     const c = grp(flat, 12.3, 0, 17.25); cyl(c, M.oak, 0.85, 0.85, 0.08, 0, 1.62, 0, 28); cyl(c, M.black, 0.06, 0.06, 1.62, 0, 0, 0, 10); cyl(c, M.black, 0.55, 0.6, 0.05, 0, 0, 0, 24);
     books(c, -0.2, 1.7, 0.25, 2); bake(c); I(c, 'Side table'); collider(11.45, 16.4, 13.15, 18.1);
   }
@@ -273,7 +393,7 @@ export function furnish(flat, M) {
   }
   frame(10.87, 7.3, 17.9, PI / 2, 4.4, 2.9, M.art[3], 'Large abstract canvas', M.oak);
   { // wall clock that follows the simulated time
-    const g = grp(flat, 20.81, 6.9, 22.0, -PI / 2);
+    const g = grp(flat, 10.87, 6.9, 14.05, PI / 2);
     const f = cyl(g, M.black, 0.62, 0.62, 0.07, 0, 0, 0, 36); f.rotation.x = PI / 2; f.position.set(0, 0, 0.035);
     const fc = cyl(g, M.paper, 0.56, 0.56, 0.02, 0, 0, 0, 36); fc.rotation.x = PI / 2; fc.position.set(0, 0, 0.075);
     for (let i = 0; i < 12; i++) { const a = i * PI / 6, m = box(g, M.black, 0.025, i % 3 ? 0.07 : 0.12, 0.01, 0, 0, 0); m.position.set(Math.sin(a) * 0.47, Math.cos(a) * 0.47, 0.09); m.rotation.z = -a; }
@@ -284,7 +404,7 @@ export function furnish(flat, M) {
     I(g, 'Wall clock', 'Shows the time set on the sun slider');
   }
   fan(15.8, 15.6, 'living.fan', 'Living room fan', 'living');
-  ac(10.84, 7.55, 22.4, PI / 2, 'living.ac', 'Living room AC', 'living');
+  ac(20.8, 7.55, 22.86, -PI / 2, 'living.ac', 'Living room AC', 'living');       // on the wall shared with the wash area: the pipes go straight through to the outdoor unit
   curtain('living', 'Living room curtains', 'x', 24.6, 10.95, 20.7, M.curtain);
 
   /* =====================================================================
@@ -323,7 +443,13 @@ export function furnish(flat, M) {
     const g = grp(flat), b = new Batch(FT), ch = 2.85, lo = M.sageLam, up = M.whiteLam, top = M.marble;
     // L-shaped platform exactly where the plan draws it; quartz top and splashback, handleless fronts
     b.box(M.blackMatte, 27.9, 29.63, 0, 0.33, 13.77, 20.77); b.box(M.blackMatte, 23.69, 27.9, 0, 0.33, 19.05, 20.77);
-    b.box(lo, 27.78, 29.63, 0.33, 7.3, 13.77, 15.6);                                                  // tall unit: oven and microwave
+    { const t = 0.06, Wm = M.whiteLam;                                                                 // tall unit: drawer, oven, microwave, top cupboard
+      b.box(lo, 27.78, 29.63, 0.33, 7.3, 13.77, 13.77 + t); b.box(lo, 27.78, 29.63, 0.33, 7.3, 15.6 - t, 15.6); b.box(lo, 29.5, 29.63, 0.33, 7.3, 13.77, 15.6); b.box(lo, 27.78, 29.63, 7.24, 7.3, 13.77, 15.6);
+      b.box(Wm, 27.8, 29.5, 0.33, 0.39, 13.83, 15.54); b.box(lo, 27.78, 29.5, 1.98, 2.06, 13.83, 15.54); b.box(lo, 27.78, 29.5, 4.06, 4.42, 13.83, 15.54); b.box(lo, 27.78, 29.5, 5.66, 5.72, 13.83, 15.54);
+      b.box(M.blackMatte, 27.9, 29.5, 2.06, 2.1, 13.85, 15.52); b.box(M.blackMatte, 29.44, 29.5, 2.1, 4.06, 13.85, 15.52); for (const z of [13.83, 15.5]) b.box(M.blackMatte, 27.9, 29.5, 2.1, 4.06, z, z + 0.04);   // oven cavity
+      for (const y of [2.7, 3.35]) for (let k = 0; k < 9; k++) b.box(M.steel, 27.95, 29.4, y, y + 0.012, 13.92 + k * 0.19, 13.935 + k * 0.19);
+      b.box(Wm, 27.9, 29.5, 4.42, 4.46, 13.85, 15.52); b.box(Wm, 29.44, 29.5, 4.46, 5.66, 13.85, 15.52); for (const z of [13.83, 15.5]) b.box(Wm, 27.9, 29.5, 4.46, 5.66, z, z + 0.04);                                  // microwave cavity
+      b.box(Wm, 27.85, 29.5, 6.45, 6.49, 13.83, 15.54); }                                                  // tall unit: oven and microwave
     // base units: the corner is solid; the sink unit, two drawer stacks and the dishwasher bay are open carcasses with working fronts
     b.box(lo, 27.78, 29.63, 0.33, ch - 0.1, 19.5, 20.77); b.box(lo, 27.0, 27.78, 0.33, ch - 0.1, 18.93, 20.77);
     { const Wm = M.whiteLam, t = 0.06;
@@ -340,17 +466,22 @@ export function furnish(flat, M) {
       b.box(M.blackMatte, 28.02, 29.16, 2.12, ch - 0.02, 16.25, 16.29); b.box(M.blackMatte, 28.02, 29.16, 2.12, ch - 0.02, 18.11, 18.15); }
     b.box(top, 27.7, 29.63, ch - 0.1, ch, 15.6, 16.25); b.box(top, 27.7, 29.63, ch - 0.1, ch, 18.15, 20.77); b.box(top, 27.7, 27.98, ch - 0.1, ch, 16.25, 18.15); b.box(top, 29.2, 29.63, ch - 0.1, ch, 16.25, 18.15); b.box(top, 23.64, 27.7, ch - 0.1, ch, 18.85, 20.77);
     b.box(top, 29.56, 29.63, ch, 4.75, 15.6, 20.77); b.box(top, 23.64, 29.63, ch, 3.6, 20.7, 20.77); b.box(top, 23.64, 27.0, 3.6, 4.75, 20.7, 20.77);
-    b.box(up, 28.5, 29.63, 4.75, 7.3, 15.6, 17.2); b.box(up, 28.5, 29.63, 4.75, 7.3, 18.9, 20.77); b.box(up, 23.69, 24.8, 4.75, 7.3, 19.67, 20.77);
+    for (const [x0, x1, z0, z1, west] of [[28.5, 29.63, 15.6, 17.2, 1], [28.5, 29.63, 18.9, 20.77, 1], [23.69, 24.8, 19.67, 20.77, 0]]) {      // wall cupboards: carcass, a shelf, crockery
+      const t = 0.05; b.box(up, x0, x1, 4.75, 4.75 + t, z0, z1); b.box(up, x0, x1, 7.3 - t, 7.3, z0, z1);
+      if (west) { b.box(up, x1 - t, x1, 4.75, 7.3, z0, z1); b.box(up, x0, x1, 4.75, 7.3, z0, z0 + t); b.box(up, x0, x1, 4.75, 7.3, z1 - t, z1); }          // open toward the room on the west
+      else { b.box(up, x0, x0 + t, 4.75, 7.3, z0, z1); b.box(up, x1 - t, x1, 4.75, 7.3, z0, z1); b.box(up, x0, x1, 4.75, 7.3, z1 - t, z1); }             // open toward the north
+      b.box(up, x0 + 0.08, x1 - t, 6.0, 6.04, z0 + t, z1 - t);
+    }
     b.box(M.oakW, 29.5, 29.63, 4.75, 7.3, 17.2, 18.9); b.box(M.oakW, 28.5, 29.63, 7.22, 7.3, 17.2, 18.9); b.box(M.oakW, 28.5, 29.63, 4.75, 4.83, 17.2, 18.9); b.box(M.oakW, 28.55, 29.5, 5.95, 6.02, 17.2, 18.9);   // open oak shelves
     b.build(g);
     // door seams, recessed grip rail, fronts of the built-in appliances
     box(g, M.black, 0.02, 0.1, 5.17, 27.775, ch - 0.26, 18.18); box(g, M.black, 4.0, 0.1, 0.02, 25.7, ch - 0.26, 18.925);
     box(g, M.blackMatte, 0.012, ch - 0.7, 0.012, 27.775, 0.35, 19.5);
     box(g, M.blackMatte, 0.012, ch - 0.7, 0.012, 27.0, 0.35, 18.925);
-    for (const z of [16.4, 19.85]) box(g, M.blackMatte, 0.012, 2.5, 0.012, 28.495, 4.78, z);
-    box(g, M.screen, 0.04, 1.95, 1.62, 27.765, 2.1, 14.68); box(g, M.steel, 0.07, 0.05, 1.3, 27.72, 3.82, 14.68);                // oven
-    box(g, M.screen, 0.04, 1.15, 1.62, 27.765, 4.45, 14.68); box(g, M.steel, 0.07, 0.05, 1.3, 27.72, 5.42, 14.68);               // microwave
-    for (const y of [3.9, 5.5]) { const dsp = box(g, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.045, 0.06, 0.34, 27.765, y - 0.02, 15.2); dsp.castShadow = false; }
+
+
+
+    { const dm = new THREE.MeshBasicMaterial({ color: '#7fe3ff' }); for (const y of [4.2]) { const dsp = box(g, dm, 0.02, 0.07, 0.42, 27.772, y, 14.68); dsp.castShadow = false; } }      // clock on the panel between oven and microwave
 
     // undermount composite sink with grooved drainer
     cyl(g, M.steel, 0.11, 0.11, 0.02, 28.59, 2.12, 17.2, 16); cyl(g, M.black, 0.06, 0.06, 0.025, 28.59, 2.12, 17.2, 10);          // waste
@@ -398,6 +529,27 @@ export function furnish(flat, M) {
     interactive(tapG, { name: 'Pull-out kitchen tap', hint: () => wd.on ? 'Running · click to close' : 'Click to run water', click: toggler('tap') });
     { const bg = grp(flat); const hit = box(bg, new THREE.MeshBasicMaterial({ visible: false }), 1.14, 0.5, 1.82, 28.59, 2.13, 17.2); hit.castShadow = false; interactive(bg, { name: 'Undermount sink', hint: () => wd.on ? 'Water running · click to turn it off' : 'Click to run the tap', click: toggler('tap') }); }
 
+    { // tall unit fronts and the wall cupboard doors
+      const zc = 14.685, W = 1.71, glassHandle = (y, h) => (piv, cx) => { box(piv, M.steel, 1.3, 0.05, 0.07, cx, y, 0.03); };
+      mkDrawer(27.78, 0.4, zc, -PI / 2, W, 1.56, 1.5, 'Tall unit drawer', (c, w, d) => { cyl(c, M.steel, 0.46, 0.46, 0.55, -0.2 * w, 0, 0.25, 22); cyl(c, M.steel, 0.36, 0.34, 0.4, 0.22 * w, 0, -0.35, 20); box(c, M.oak, 0.9, 0.06, 0.55, 0.1 * w, 0, 0.4); }, lo, { pull: null });
+      mkDoor(27.78, 2.08, zc, -PI / 2, W, 1.96, M.screen, 'Built-in oven', { hinge: 'b', t: 0.07, deco: glassHandle(1.72), hint: 'Click to open the door' });
+      mkDoor(27.78, 4.44, zc, -PI / 2, W, 1.2, M.screen, 'Built-in microwave', { hinge: 'l', t: 0.07, deco: (piv, cx) => { box(piv, M.steel, 0.05, 0.9, 0.07, cx + 0.72, 0.15, 0.03); }, ang: 1.6 });
+      mkDoor(27.78, 5.74, zc, -PI / 2, W, 1.48, lo, 'Tall unit cupboard', { hinge: 'r' });
+      const inT = grp(flat); cyl(inT, M.glassCab, 0.5, 0.5, 0.03, 28.65, 4.5, zc, 28); cyl(inT, M.ceramic, 0.28, 0.2, 0.22, 28.65, 4.53, zc, 18);                                // turntable and a bowl
+      for (let k = 0; k < 4; k++) { cyl(inT, M.glassCab, 0.16, 0.16, 0.55, 28.3 + (k % 2) * 0.5, 5.72, 14.15 + (k >> 1) * 1.0, 12); cyl(inT, [M.cushMustard, M.oak, M.cushTerra, M.cushSage][k], 0.15, 0.15, 0.38, 28.3 + (k % 2) * 0.5, 5.73, 14.15 + (k >> 1) * 1.0, 10); }
+      for (let k = 0; k < 3; k++) rbox(inT, [M.cushSage, M.paper, M.cushMustard][k], 0.5, 0.62, 0.3, 28.6, 6.5, 14.2 + k * 0.48, 0.03, 1);
+      rbox(inT, M.blackMatte, 1.3, 0.1, 1.2, 28.7, 2.72, zc, 0.03, 1);                                                                                                           // baking tray on the oven shelf
+      bake(inT);
+      const inW = grp(flat);
+      stack(inW, M.ceramic, 7, 0.36, 29.05, 16.0); stack(inW, M.ceramic, 5, 0.28, 29.05, 16.75); for (const m of inW.children) m.position.y += 4.8;
+      const up2 = grp(flat); for (let k = 0; k < 4; k++) cyl(up2, M.glassCab, 0.1, 0.08, 0.32, 29.0, 6.04, 15.85 + k * 0.33, 10); for (let k = 0; k < 5; k++) cyl(up2, M.ceramic, 0.14, 0.11, 0.24, 29.0, 4.8, 19.15 + k * 0.33, 12);
+      for (let k = 0; k < 4; k++) { cyl(up2, M.glassCab, 0.15, 0.15, 0.5, 29.0, 6.04, 19.2 + k * 0.4, 12); cyl(up2, [M.oak, M.cushTerra, M.cushMustard, M.paper][k], 0.14, 0.14, 0.36, 29.0, 6.05, 19.2 + k * 0.4, 10); }
+      for (let k = 0; k < 3; k++) { cyl(up2, M.steel, 0.17, 0.17, 0.42, 24.0 + k * 0.3, 4.8, 20.3, 12); cyl(up2, M.ceramic, 0.13, 0.1, 0.2, 24.0 + k * 0.3, 6.04, 20.3, 12); }
+      bake(inW); bake(up2);
+      mkDoor(28.5, 4.76, 16.4, -PI / 2, 1.6, 2.53, up, 'Wall cupboard · plates', { hinge: 'l' });
+      mkDoor(28.5, 4.76, 19.37, -PI / 2, 0.935, 2.53, up, 'Wall cupboard · cups', { hinge: 'l' }); mkDoor(28.5, 4.76, 20.3, -PI / 2, 0.935, 2.53, up, 'Wall cupboard · jars', { hinge: 'r' });
+      mkDoor(24.245, 4.76, 19.67, PI, 1.11, 2.53, up, 'Wall cupboard · tins', { hinge: 'r' });
+    }
     /* ----- working fronts: drawers, the under-sink doors and the dishwasher ----- */
     const Wm = M.whiteLam, opened = (st, apply, obj, dur = 0.55) => () => { st.open = !st.open; const k0 = st.k, k1 = st.open ? 1 : 0; tween({ dur, update: tt => { st.k = lerp(k0, k1, tt); apply(st.k); IA.dirty = true; } }); BUS.emit('wardrobe', { obj }); };
     // a drawer: front on local z = 0, box behind it, sliding out along local +z. fill(box group, inner width, inner depth) adds what is inside
@@ -437,14 +589,14 @@ export function furnish(flat, M) {
   switchPanel(21.22, 4.3, 19.85, PI / 2, ['kitchen.main', 'kitchen.under', 'dining']);
   { // crockery and display unit on the north wall (drawn on the plan beside the fridge)
     const g = grp(flat), b = new Batch(FT), z0 = 4.74;
-    b.box(M.walnutW, 20.9, 26.95, 0.3, 2.9, z0, z0 + 1.6); b.box(M.blackMatte, 20.95, 26.9, 0, 0.3, z0, z0 + 1.45);
+    b.box(M.walnutW, 20.9, 26.95, 0.3, 0.36, z0, z0 + 1.6); b.box(M.walnutW, 20.9, 26.95, 2.84, 2.9, z0, z0 + 1.6); b.box(M.walnutW, 20.9, 26.95, 0.36, 2.84, z0, z0 + 0.06); for (let i = 0; i <= 4; i++) { const x = i === 4 ? 26.89 : 20.9 + i * 1.5125 - (i ? 0.03 : 0); b.box(M.walnutW, x, x + 0.06, 0.36, 2.84, z0 + 0.06, z0 + 1.6); } b.box(M.walnutW, 20.96, 26.89, 2.06, 2.1, z0 + 0.06, z0 + 1.58); b.box(M.blackMatte, 20.95, 26.9, 0, 0.3, z0, z0 + 1.45);
     b.box(M.marble, 20.86, 26.99, 2.9, 3.0, z0, z0 + 1.66); b.box(M.marble, 20.9, 26.95, 3.0, 4.5, z0, z0 + 0.06);
     b.box(M.walnutW, 20.9, 26.95, 4.5, 7.6, z0, z0 + 0.08); b.box(M.walnutW, 20.9, 26.95, 7.5, 7.6, z0, z0 + 1.1); b.box(M.walnutW, 20.9, 26.95, 4.5, 4.58, z0, z0 + 1.1);
     for (const x of [20.9, 22.89, 24.9, 26.87]) b.box(M.walnutW, x, x + 0.08, 4.5, 7.6, z0, z0 + 1.1);
     for (const y of [5.5, 6.5]) b.box(M.glassCab, 20.98, 26.87, y, y + 0.03, z0 + 0.1, z0 + 1.0);
     b.build(g);
-    for (let i = 1; i < 4; i++) box(g, M.darkWood, 0.02, 2.5, 0.02, 20.9 + i * 1.51, 0.35, z0 + 1.61);
-    for (let k = 0; k < 3; k++) { const gl = box(g, M.glassCab, 1.95, 2.9, 0.03, 21.93 + k * 2.0, 4.6, z0 + 1.1); gl.castShadow = false; }
+
+
     for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) { const bx = 21.4 + k * 2.0, by = [4.6, 5.55, 6.55][j]; for (let i = 0; i < 3; i++) { if ((i + j + k) % 2) cyl(g, M.ceramic, 0.2, 0.12, 0.16, bx + i * 0.5, by, z0 + 0.55, 12); else cyl(g, M.glassCab, 0.09, 0.07, 0.34, bx + i * 0.5, by, z0 + 0.55, 10); } }
     vase(g, 21.6, 3.0, z0 + 0.8, M.potTerra, 1.0, true); cyl(g, M.brass, 0.3, 0.2, 0.2, 23.3, 3.0, z0 + 0.8, 18); books(g, 24.6, 3.0, z0 + 0.8, 3, 0.2);
     lathe(g, M.brass, [[0, 0], [0.16, 0], [0.2, 0.25], [0.08, 0.55], [0.1, 0.7], [0, 0.72]], 26.1, 3.0, z0 + 0.8, 14);
@@ -453,6 +605,17 @@ export function furnish(flat, M) {
     for (const y of [7.46, 4.46]) { const s = box(flat, gm, 5.9, 0.03, 0.06, 23.93, y, z0 + 0.5); s.castShadow = false; }
     U.point(d, 23.9, 4.0, z0 + 1.6, 9, 3);
     interactive(g, { name: 'Crockery and display unit', hint: onoff('crockery'), click: toggler('crockery') }); collider(20.86, z0, 26.99, z0 + 1.66);
+    { const knob = (piv, cx) => { cyl(piv, M.brass, 0.035, 0.035, 0.05, cx * 1.82, 1.3, 0.0, 10).rotation.x = PI / 2; };
+      for (let k = 0; k < 3; k++) mkDoor(21.93 + k * 2.0, 4.6, z0 + 1.12, 0, 1.95, 2.88, M.glassCab, `Display cabinet · glass door ${k + 1}`, { hinge: k === 2 ? 'r' : 'l', t: 0.03, ang: 1.9, deco: knob });
+      const plates = (c, w, d) => { stack(c, M.ceramic, 8, 0.42, -0.24 * w, 0.2); stack(c, M.ceramic, 6, 0.34, 0.24 * w, 0.25); stack(c, M.ceramic, 6, 0.26, 0.2 * w, -0.4); stack(c, M.ceramic, 5, 0.3, -0.22 * w, -0.45); };
+      const linen = (c, w, d) => { for (let i = 0; i < 4; i++) rbox(c, [M.cushCream, M.cushSage, M.cushTerra, M.linen][i], w * 0.42, 0.1, d * 0.4, (i % 2 ? 0.24 : -0.24) * w, 0.02 + Math.floor(i / 2) * 0.11, 0.2, 0.03, 1); for (let i = 0; i < 6; i++) box(c, M.steel, 0.03, 0.02, 0.55, -0.4 * w + i * 0.16 * w, 0.01, -0.4); };
+      const glasses = (c, w, d) => { for (let i = 0; i < 10; i++) cyl(c, M.glassCab, 0.11, 0.08, 0.34, (-0.4 + (i % 5) * 0.2) * w, 0, i < 5 ? 0.3 : -0.3, 10); };
+      const serve = (c, w, d) => { cyl(c, M.steel, 0.4, 0.3, 0.3, -0.22 * w, 0, 0.2, 20); cyl(c, M.ceramic, 0.38, 0.26, 0.26, 0.22 * w, 0, 0.25, 20); cyl(c, M.brass, 0.3, 0.3, 0.05, 0.2 * w, 0, -0.4, 18); cyl(c, M.ceramic, 0.3, 0.2, 0.22, -0.22 * w, 0, -0.4, 18); };
+      const felt = M.S({ color: '#4a4038', roughness: 0.95 });                                   // dark felt liners, so white china shows
+      for (let i = 0; i < 4; i++) { const cx = 20.9 + (i + 0.5) * 1.5125;
+        mkDrawer(cx, 2.12, z0 + 1.6, 0, 1.47, 0.7, 1.3, `Crockery unit · ${['cutlery and napkins', 'glasses', 'table linen', 'serving spoons'][i]} drawer`, [linen, glasses, linen, linen][i], M.walnutW, { travel: 1.1, liner: felt });
+        mkDrawer(cx, 0.38, z0 + 1.6, 0, 1.47, 1.66, 1.3, `Crockery unit · ${['dinner plates', 'serving bowls', 'tea set', 'platters'][i]} drawer`, [plates, serve, plates, serve][i], M.walnutW, { travel: 1.1, liner: felt }); }
+    }
   }
   { // refrigerator
     const g = grp(flat, 28.3, 0, 5.9);
@@ -506,27 +669,28 @@ export function furnish(flat, M) {
   /* =====================================================================
      MASTER BEDROOM (south-east)
      ===================================================================== */
-  bed(37.3, 14.42, 0, 6, 6.5, 'King bed', { frame: M.walnut, head: M.sofaDark, duvet: M.beddingSand, throwM: M.cushTeal, cush: [[-1.2, M.cushTerra, 1.2], [1.2, M.cushTerra, 1.2], [0, M.cushCream, 1.0]] });
+  bed(37.3, 14.17, 0, 6, 6, 'King bed',  { frame: M.walnut, head: M.sofaDark, duvet: M.beddingSand, throwM: M.cushTeal, cush: [[-1.2, M.cushTerra, 1.2], [1.2, M.cushTerra, 1.2], [0, M.cushCream, 1.0]] });
   nightstand(33.62, 11.55, 0); nightstand(40.98, 11.55, 0);
   device('bedSE.lamps', 'Master bedside lamps', 'bedSE'); U.point(DEV['bedSE.lamps'], 37.3, 3.6, 11.9, 13, 3.6);
   lamp(33.62, 1.6, 11.5, 'bedSE.lamps', 'Bedside lamp'); lamp(40.98, 1.6, 11.5, 'bedSE.lamps', 'Bedside lamp');
-  { const rg = grp(flat, 37.3, 0, 16.6); rbox(rg, M.rugPlain, 8.2, 0.05, 5.4, 0, 0.012, 0, 0.02, 1).castShadow = false; I(rg, 'Wool rug'); }
-  { // dresser with round mirror on the west wall
-    const g = grp(flat);
-    rbox(g, M.walnut, 1.4, 2.2, 4.6, 30.8, 0.45, 17.0, 0.04, 1); for (const z of [15.0, 19.0]) for (const x of [30.3, 31.3]) cyl(g, M.black, 0.04, 0.03, 0.45, x, 0, z, 8);
-    for (const z of [15.85, 18.15]) for (const y of [1.0, 1.75]) box(g, M.brass, 0.03, 0.03, 0.5, 31.51, y + 0.3, z);
-    box(g, M.darkWood, 0.012, 2.1, 0.012, 31.505, 0.5, 17.0); box(g, M.darkWood, 0.012, 0.012, 4.5, 31.505, 1.55, 17.0);
-    const mr = cyl(g, M.mirror, 1.25, 1.25, 0.04, 0, 0, 0, 44); mr.rotation.z = PI / 2; mr.position.set(30.1, 5.0, 17.0);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.27, 0.04, 8, 48), M.brass); rim.rotation.y = PI / 2; rim.position.set(30.11, 5.0, 17.0); g.add(rim);
-    vase(g, 30.8, 2.65, 15.4, M.ceramic, 0.8); books(g, 30.8, 2.65, 18.5, 3, 1.5); cyl(g, M.brass, 0.2, 0.2, 0.03, 30.8, 2.65, 17.2, 16);
-    cyl(g, M.glassCab, 0.07, 0.07, 0.3, 30.75, 2.68, 17.15, 8); cyl(g, M.glassCab, 0.06, 0.06, 0.22, 30.9, 2.68, 17.3, 8);
-    bake(g); I(g, 'Dresser and mirror'); collider(30.05, 14.7, 31.5, 19.3);
-    const p = grp(flat, 32.6, 0, 17.0); rbox(p, M.cushTerra, 1.4, 1.25, 1.4, 0, 0, 0, 0.35, 4); bake(p); I(p, 'Pouf');
+  { const rg = grp(flat, 37.6, 0, 15.9); rbox(rg, M.rugPlain, 7.2, 0.05, 5.0, 0, 0.012, 0, 0.02, 1).castShadow = false; I(rg, 'Wool rug'); }
+  { // a compact dresser with a round mirror on the west wall
+    const g = grp(flat), zc = 16.3;
+    rbox(g, M.walnut, 1.2, 2.2, 2.4, 30.7, 0.45, zc, 0.04, 1); for (const z of [zc - 1.0, zc + 1.0]) for (const x of [30.3, 31.1]) cyl(g, M.black, 0.04, 0.03, 0.45, x, 0, z, 8);
+    for (const z of [zc - 0.6, zc + 0.6]) for (const y of [1.0, 1.75]) box(g, M.brass, 0.03, 0.03, 0.4, 31.31, y + 0.3, z);
+    box(g, M.darkWood, 0.012, 2.1, 0.012, 31.305, 0.5, zc); box(g, M.darkWood, 0.012, 0.012, 2.3, 31.305, 1.55, zc);
+    const mr = cyl(g, M.mirror, 0.95, 0.95, 0.04, 0, 0, 0, 44); mr.rotation.z = PI / 2; mr.position.set(30.1, 5.0, zc);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.04, 8, 48), M.brass); rim.rotation.y = PI / 2; rim.position.set(30.11, 5.0, zc); g.add(rim);
+    vase(g, 30.7, 2.65, zc - 0.8, M.ceramic, 0.7); books(g, 30.7, 2.65, zc + 0.75, 3, 1.5); cyl(g, M.brass, 0.2, 0.2, 0.03, 30.7, 2.65, zc, 16);
+    cyl(g, M.glassCab, 0.07, 0.07, 0.3, 30.65, 2.68, zc - 0.05, 8); cyl(g, M.glassCab, 0.06, 0.06, 0.22, 30.8, 2.68, zc + 0.1, 8);
+    bake(g); I(g, 'Dresser and mirror'); collider(30.05, 15.05, 31.35, 17.55);
+    const p = grp(flat, 32.2, 0, 15.5); rbox(p, M.cushTerra, 1.3, 1.2, 1.3, 0, 0, 0, 0.35, 4); bake(p); I(p, 'Pouf');
   }
+  workCorner();
   plant(40.6, 19.3, 'areca', 0.62, M.potWhite);
   wardrobe(42.07, 12.86, -PI / 2, 4.1, 2.0, 'Master wardrobe', M.sandLam);
   fan(36.4, 15.9, 'bedSE.fan', 'Master bedroom fan', 'bedSE');
-  ac(30.07, 7.55, 17.0, PI / 2, 'bedSE.ac', 'Master bedroom AC', 'bedSE');
+  ac(32.3, 7.55, 20.75, PI, 'bedSE.ac', 'Master bedroom AC', 'bedSE');           // south wall: its pipes cross the toilet ceiling to the screened service ledge
   curtain('bedSE', 'Master bedroom curtains', 'y', 41.7, 15.35, 20.72, M.curtainSand);
   switchPanel(30.07, 4.3, 14.5, PI / 2, ['bedSE.main', 'bedSE.cove', 'bedSE.lamps', 'bedSE.fan']);
   switchPanel(34.55, 4.3, 20.75, PI, ['toiS', 'exh.toiS']); switchPanel(41.4, 4.3, 20.75, PI, ['balcony']);
@@ -555,7 +719,7 @@ export function furnish(flat, M) {
   }
   wardrobe(42.07, 8.33, -PI / 2, 4.0, 2.0, 'Bedroom 2 wardrobe', M.whiteLam);
   fan(36.3, 5.4, 'bedNE.fan', 'Bedroom 2 fan', 'bedNE');
-  ac(30.07, 7.55, 5.85, PI / 2, 'bedNE.ac', 'Bedroom 2 AC', 'bedNE');
+  ac(32.0, 7.55, 0.4, 0, 'bedNE.ac', 'Bedroom 2 AC', 'bedNE');                   // on the outside (north) wall, back to back with its outdoor unit in the duct
   curtain('bedNE', 'Bedroom 2 curtains', 'y', 41.7, 0.45, 5.9, M.curtainDark);
   switchPanel(30.07, 4.3, 6.55, PI / 2, ['bedNE.main', 'bedNE.cove', 'bedNE.lamps', 'bedNE.fan']); switchPanel(30.07, 4.3, 4.75, PI / 2, ['toiN', 'exh.toiN']);
   { // painted arch behind the bed, with two botanical prints
@@ -599,7 +763,8 @@ export function furnish(flat, M) {
     bake(g); I(g, 'Painted mountain mural'); }
   wardrobe(8.3, 24.97, PI, 4.15, 1.9, 'Bedroom 3 wardrobe', M.whiteLam);
   fan(5.4, 19.6, 'bedW.fan', 'Bedroom 3 fan', 'bedW');
-  ac(10.38, 7.55, 18.9, -PI / 2, 'bedW.ac', 'Bedroom 3 AC', 'bedW');
+  ac(10.38, 7.55, 21.5, -PI / 2, 'bedW.ac', 'Bedroom 3 AC', 'bedW');             // beside the wardrobe: a short run over its loft to the outside wall
+  outdoorUnits();                                                                 // after every indoor unit exists
   curtain('bedW', 'Bedroom 3 curtains', 'x', 24.6, 0.5, 5.72, M.curtainDark);
   switchPanel(6.7, 4.3, 12.84, 0, ['bedW.main', 'bedW.cove', 'bedW.lamps', 'bedW.fan']);
   frame(10.38, 6.9, 19.6, -PI / 2, 2.2, 2.8, M.art[5], 'Geometric print', M.oak);
@@ -749,7 +914,7 @@ export function furnish(flat, M) {
 
   // the proposed "evening" picture: what comes on automatically at dusk
   return {
-    evening: ['bedSE.cove', 'bedNE.cove', 'living.main', 'living.cove', 'dining', 'kitchen.main', 'kitchen.under', 'crockery', 'foyer', 'tv.back', 'cornerlamp', 'floorlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.desk', 'balcony', 'lobby'],
+    evening: ['bedSE.desk', 'workstation', 'bedSE.cove', 'bedNE.cove', 'living.main', 'living.cove', 'dining', 'kitchen.main', 'kitchen.under', 'crockery', 'foyer', 'tv.back', 'cornerlamp', 'floorlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.desk', 'balcony', 'lobby'],
     night: ['living.cove', 'tv.back', 'cornerlamp', 'bedSE.lamps', 'bedNE.lamps', 'bedW.lamps', 'kitchen.under', 'lobby', 'balcony'],
   };
 }

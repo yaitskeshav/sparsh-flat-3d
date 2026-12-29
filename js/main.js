@@ -76,7 +76,7 @@ async function start() {
   }
 
   /* ---------- state ---------- */
-  const st = { mode: 'society', hour: 16.5, month: 11, day: 29, today: true, auto: true, phase: null, play: false, labels: true, path: true, fx: true, air: false, power: 'balanced', sound: true, bare: false, flyWorks: false, rain: false, rainK: 0 };
+  const st = { mode: 'society', hour: 16.5, month: 11, day: 29, today: true, auto: true, phase: null, play: false, labels: true, path: true, fx: true, air: false, power: 'balanced', sound: true, bare: false, flyWorks: false, rain: false, rainK: 0, hl: true };
   const flatCenter = F(22, 0, 13.6), siteCenter = S(68, 70, 150);
   const VIEWS = {
     society: { target: siteCenter, off: [128, 78, 124], fov: 42, near: 2, min: 30, max: 620 },
@@ -336,6 +336,7 @@ async function start() {
       return;
     }
     const h = pickAt(px, py), root = h && iaOf(h.object);
+    if (!st.hl) { setHover(null); tip.style.display = 'none'; canvas.style.cursor = root && root.userData.ia.click ? 'pointer' : ''; return; }   // roam mode: things still work when clicked, they just do not light up
     setHover(root);
     if (root) {
       const ia = root.userData.ia;
@@ -354,7 +355,8 @@ async function start() {
   function showItem(root) {
     box3.setFromObject(root).getSize(size3).divideScalar(FT);
     const ia = root.userData.ia, hint = typeof ia.hint === 'function' ? ia.hint() : (ia.hint || '');
-    card('Size · east–west × north–south × height', ia.name, `${fi(size3.x)} × ${fi(size3.z)} × ${fi(size3.y)}`, hint);
+    if (ia.dim) card(ia.dimCap || 'Size', ia.name, ia.dim, hint);
+    else card('Size · east–west × north–south × height', ia.name, `${fi(size3.x)} × ${fi(size3.z)} × ${fi(size3.y)}`, hint);
   }
   function showWall(lp) {
     for (const w of flat.userData.walls) {
@@ -552,6 +554,7 @@ async function start() {
     soundscape();
   });
   toggle('#labelsBtn', 'labels');
+  toggle('#hlBtn', 'hl', on => { if (!on) { setHover(null); tip.style.display = 'none'; } kick(2); });
   toggle('#flyBtn', 'flyWorks', on => { site.userData.fly.set(!on); flyLabel.textContent = on ? 'Flyover under construction' : 'Flyover'; IA.dirty = true; touch(); });
   toggle('#pathBtn', 'path', on => { pathG.visible = on && st.mode !== 'walk'; });
   function setPower(p) {
@@ -622,11 +625,12 @@ async function start() {
   });
   const lastBus = {};
   BUS.on((type, e) => {
-    touch(); const now = performance.now(); if (now - (lastBus[type] || 0) < 120) return; lastBus[type] = now;
+    touch(); const now = performance.now(); if (type !== 'motor' && now - (lastBus[type] || 0) < 120) return; lastBus[type] = now;
     if (type === 'door') SFX.one(e.open ? 'doorOpen' : 'doorClose', e.obj);
     else if (type === 'slide') SFX.one(e.open ? 'slideOpen' : 'slideClose', e.obj);
     else if (type === 'curtain') SFX.one('curtain', e.obj);
     else if (type === 'wardrobe') SFX.one('wardrobe', e.obj);
+    else if (type === 'motor') SFX.loop('deskMotor', 'lift', !e.done, e.obj, 0.4);
     soundscape();
   });
   // the outdoor bed: louder outside, and inside only as far as windows are open
@@ -687,7 +691,7 @@ async function start() {
   setMode(fromHash || 'society', { instant: !!fromHash });
   addEventListener('hashchange', () => { const k = Object.keys(MODES).find(q => MODES[q] === location.hash.slice(1)); if (k && k !== st.mode) setMode(k); });
 
-  const rose = $('#rose'), dir = new THREE.Vector3(), clock = new THREE.Clock();
+  const rose = $('#rose'), dirEls = [...document.querySelectorAll('#compass .dir')], dir = new THREE.Vector3(), clock = new THREE.Clock();
   let t = 0, airT = 0, slow = 0, fast = 0, lastDraw = 0, sndT = 0;
   // if frames run long while drawing continuously, step the resolution down, then drop the soft-shadow pass
   function adapt(raw) {
@@ -733,7 +737,8 @@ async function start() {
       setFills(); probeDirty = true;
     }
     if (sky.sun.shadow.needsUpdate) renderer.shadowMap.needsUpdate = true;
-    camera.getWorldDirection(dir); rose.setAttribute('transform', `rotate(${(-Math.atan2(dir.x, -dir.z) * 180 / Math.PI + NORTH).toFixed(1)})`);
+    camera.getWorldDirection(dir); const roseA = -Math.atan2(dir.x, -dir.z) * 180 / Math.PI + NORTH; rose.setAttribute('transform', `rotate(${roseA.toFixed(1)})`);
+    for (const el of dirEls) { const a = (roseA + +el.dataset.a) * Math.PI / 180; el.setAttribute('x', (Math.sin(a) * 33).toFixed(1)); el.setAttribute('y', (-Math.cos(a) * 33 + 4.2).toFixed(1)); }
     refreshHover(); updateLabels(); SFX.listener(camera);
     if (st.fx && composer) composer.render(dt); else renderer.render(scene, camera);
   }
