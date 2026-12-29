@@ -161,6 +161,7 @@ export function buildNature(site, M, { trees, palms, shrubs, lawns, focus = [70,
       wood.setMatrixAt(i, dummy.matrix); leaves.setMatrixAt(i, dummy.matrix); leaves.setColorAt(i, c.setHSL(0.24 + r() * 0.05, 0.25 + r() * 0.2, 0.82 + r() * 0.16));
     });
     wood.castShadow = leaves.castShadow = true; wood.receiveShadow = leaves.receiveShadow = !k.far; leaves.visible = false; leaves.userData.noAO = true;
+    for (const o of [wood, leaves]) { o.layers.set(1); o.userData.noPick = true; }          // layer 1: drawn, but skipped by picking rays and the reflection probe
     site.add(wood, leaves); out.push(leaves);
   });
   // palms
@@ -169,7 +170,7 @@ export function buildNature(site, M, { trees, palms, shrubs, lawns, focus = [70,
     const list = palms.filter((p, i) => i % 2 === v); if (!list.length) continue;
     const p = palm(5 + v * 9), tr = new THREE.InstancedMesh(p.trunk, M.palmTrunk, list.length), fr = new THREE.InstancedMesh(p.fronds, frondM, list.length);
     list.forEach(([x, z, s], i) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, r() * 6.3, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); tr.setMatrixAt(i, dummy.matrix); fr.setMatrixAt(i, dummy.matrix); });
-    tr.castShadow = fr.castShadow = true; tr.receiveShadow = true; fr.userData.noAO = true; site.add(tr, fr);
+    tr.castShadow = fr.castShadow = true; tr.receiveShadow = true; fr.userData.noAO = true; for (const o of [tr, fr]) { o.layers.set(1); o.userData.noPick = true; } site.add(tr, fr);
   }
   const ready = (async () => {
     const [li, fi, ti, si] = await Promise.all([image('tex/leaves/rgba.png'), image('tex/fronds/rgba.png'), image('tex/tufts/rgba.png'), image('models/shrub/rgba.png')]);
@@ -194,7 +195,7 @@ export function buildNature(site, M, { trees, palms, shrubs, lawns, focus = [70,
       const at = []; for (const [x0, z0, x1, z1, y] of lawns) for (let x = x0 + 1.6; x < x1 - 0.6; x += 3.1) for (let z = z0 + 1.6; z < z1 - 0.6; z += 3.1) at.push([x + (rr() - 0.5), y, z + (rr() - 0.5)]);
       const im = new THREE.InstancedMesh(pg, tuftM, at.length);
       at.forEach(([x, y, z], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, rr() * 6.3, 0); dummy.scale.setScalar(0.9 + rr() * 0.3); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
-      im.receiveShadow = true; im.userData.noAO = true; im.userData.noPick = true; site.add(im);
+      im.receiveShadow = true; im.userData.noAO = true; im.userData.noPick = true; im.layers.set(1); site.add(im);
     }
     // scanned shrubs
     if (si && shrubs.length) {
@@ -205,7 +206,7 @@ export function buildNature(site, M, { trees, palms, shrubs, lawns, focus = [70,
         const list = shrubs.filter((s, i) => i % geos.length === v); if (!list.length) return;
         const im = new THREE.InstancedMesh(geo, shrubM, list.length);
         list.forEach(([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, r() * 6.3, 0); dummy.scale.setScalar(s / FT * (0.85 + r() * 0.35)); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, c.setHSL(0.25, 0.1, 0.8 + r() * 0.2)); });
-        im.castShadow = im.receiveShadow = true; im.userData.noAO = true; im.userData.noPick = true; site.add(im);
+        im.castShadow = im.receiveShadow = true; im.userData.noAO = true; im.userData.noPick = true; im.layers.set(1); site.add(im);
       });
     }
   })();

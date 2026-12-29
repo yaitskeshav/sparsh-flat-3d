@@ -172,7 +172,7 @@ export function carFleet(site, M, n, styleOf = i => i % 3) {
   for (let i = 0; i < n; i++) { const s = styleOf(i) % 3; slot.push([s, count[s]++]); }
   const meshes = styles.map((st, s) => count[s] ? Object.entries(st.parts).filter(([, g]) => g).map(([k, g]) => {
     const im = new THREE.InstancedMesh(g, k === 'plate' ? plates[s] : mats[k], count[s]);
-    im.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; im.receiveShadow = k === 'paint'; im.frustumCulled = false; im.userData.part = k; site.add(im); return im;
+    im.castShadow = k === 'paint' || k === 'trim' || k === 'glass'; im.receiveShadow = k === 'paint'; im.frustumCulled = false; im.userData.part = k; im.layers.set(1); im.userData.noPick = im.userData.noAO = true; site.add(im); return im;
   }) : []);
   return {
     size: i => styles[slot[i][0]],
@@ -189,7 +189,7 @@ export function coveredCars(site, list) {
   return new Promise(res => new GLTFLoader().load('./assets/models/covered_car/covered_car.gltf', g => {
     for (const [x, z, ry] of list) {
       const c = g.scene.clone(true); c.scale.setScalar(1 / FT); c.position.set(x, 0.25, z); c.rotation.y = ry;
-      c.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.6; } }); site.add(c);
+      c.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.6; o.layers.set(1); o.userData.noPick = o.userData.noAO = true; } }); site.add(c);
     }
     res();
   }, undefined, () => res()));

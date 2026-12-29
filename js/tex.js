@@ -270,7 +270,56 @@ export function signTexture(text, { w = 1024, h = 160, fg = '#ffe2a6', bg = null
 }
 
 /* ---------- TV: a slow animated landscape drawn each frame while the set is on ---------- */
-export function makeTV() {
+// A looping 16-second motion-graphics advert for KeshavBits, drawn frame by frame. time is in tenths of a second.
+function adFrame(x, W, H, time) {
+  const s = (time / 10) % 16, ease = t => (t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3)), F = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#070b18'); bg.addColorStop(1, '#131a3a'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  // drifting field of bits
+  x.font = `500 ${H * 0.045}px ui-monospace, Menlo, monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let i = 0; i < 70; i++) { const px = ((i * 97) % 100) / 100 * W, sp = 0.03 + ((i * 31) % 10) / 180, py = ((((i * 53) % 100) / 100 + s * sp) % 1) * H; x.fillStyle = `rgba(110,170,255,${0.07 + ((i * 7) % 10) / 70})`; x.fillText((i + Math.floor(s * 2 + i * 0.3)) % 2 ? '1' : '0', px, py); }
+  const glow = x.createRadialGradient(W / 2, H * 0.46, 10, W / 2, H * 0.46, W * 0.5); glow.addColorStop(0, 'rgba(90,120,255,0.35)'); glow.addColorStop(1, 'rgba(90,120,255,0)'); x.fillStyle = glow; x.fillRect(0, 0, W, H);
+  const grad = (x0, x1) => { const g = x.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#38e1c6'); g.addColorStop(0.55, '#5b8cff'); g.addColorStop(1, '#b06bff'); return g; };
+  // the mark: a rounded tile assembled from sixteen bits, holding K and B
+  const mark = (cx, cy, size, k) => {
+    const n = 4, cell = size / n; x.save(); x.translate(cx, cy);
+    for (let i = 0; i < n * n; i++) { const gx = i % n, gy = (i / n) | 0, d = ease(k * 1.6 - (gx + gy) * 0.09), ox = (gx - 1.5) * cell, oy = (gy - 1.5) * cell, fx = ox + (1 - d) * Math.cos(i * 2.4) * W * 0.5, fy = oy + (1 - d) * Math.sin(i * 2.4) * H * 0.6;
+      x.globalAlpha = d; x.fillStyle = grad(-size / 2, size / 2); x.beginPath(); x.roundRect(fx - cell * 0.46, fy - cell * 0.46, cell * 0.92, cell * 0.92, cell * 0.2); x.fill(); }
+    x.globalAlpha = ease(k * 2 - 1); x.fillStyle = '#081022'; x.font = `800 ${size * 0.56}px ${F}`; x.fillText('KB', 0, size * 0.03); x.restore(); x.globalAlpha = 1;
+  };
+  if (s < 4) mark(W / 2, H * 0.46, H * 0.46, s / 2.4);
+  else if (s < 9) {                                          // the wordmark types itself in
+    const k = (s - 4) / 5, word = 'KeshavBits', n = Math.min(word.length, Math.floor(k * 16)), size = H * 0.2;
+    mark(W * 0.2 - ease(k * 3) * 0, H * 0.44, H * 0.26, 1);
+    x.textAlign = 'left'; x.font = `700 ${size}px ${F}`; const tw = x.measureText(word).width, tx = W * 0.33;
+    x.fillStyle = '#f2f5ff'; x.fillText(word.slice(0, Math.min(n, 6)), tx, H * 0.42); const w6 = x.measureText(word.slice(0, Math.min(n, 6))).width;
+    if (n > 6) { x.fillStyle = grad(tx + w6, tx + tw); x.fillText(word.slice(6, n), tx + w6, H * 0.42); }
+    if (Math.floor(s * 2.5) % 2 && n < word.length) { x.fillStyle = '#38e1c6'; x.fillRect(tx + x.measureText(word.slice(0, n)).width + 4, H * 0.42 - size * 0.4, 4, size * 0.8); }
+    x.fillStyle = grad(tx, tx + tw); x.fillRect(tx, H * 0.56, tw * ease(k * 2.2 - 0.8), 5);
+    x.globalAlpha = ease(k * 2.5 - 1.3); x.fillStyle = 'rgba(210,220,255,0.85)'; x.font = `500 ${H * 0.065}px ${F}`; x.fillText('B U I L T   B I T   B Y   B I T', tx, H * 0.67); x.globalAlpha = 1; x.textAlign = 'center';
+  } else if (s < 13) {                                       // three cards rise in turn
+    const k = (s - 9) / 4, items = [['IDEA', 0], ['BUILD', 1], ['SHIP', 2]];
+    x.fillStyle = 'rgba(210,220,255,0.9)'; x.font = `600 ${H * 0.075}px ${F}`; x.globalAlpha = ease(k * 4); x.fillText('FROM THE FIRST BIT TO THE LAST', W / 2, H * 0.16); x.globalAlpha = 1;
+    items.forEach(([label, i]) => { const d = ease(k * 3.2 - i * 0.55), cw = W * 0.24, ch = H * 0.46, cx = W * (0.2 + i * 0.3), cy = H * 0.56 + (1 - d) * H * 0.5;
+      x.globalAlpha = d; x.fillStyle = 'rgba(255,255,255,0.07)'; x.strokeStyle = 'rgba(140,170,255,0.45)'; x.lineWidth = 2; x.beginPath(); x.roundRect(cx - cw / 2, cy - ch / 2, cw, ch, 14); x.fill(); x.stroke();
+      x.strokeStyle = grad(cx - cw / 2, cx + cw / 2); x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); const r = ch * 0.17, iy = cy - ch * 0.12;
+      if (i === 0) { x.arc(cx, iy - r * 0.2, r * 0.72, 0, 6.283); x.moveTo(cx - r * 0.35, iy + r * 0.95); x.lineTo(cx + r * 0.35, iy + r * 0.95); }
+      else if (i === 1) { x.moveTo(cx - r * 0.4, iy - r * 0.7); x.lineTo(cx - r, iy); x.lineTo(cx - r * 0.4, iy + r * 0.7); x.moveTo(cx + r * 0.4, iy - r * 0.7); x.lineTo(cx + r, iy); x.lineTo(cx + r * 0.4, iy + r * 0.7); }
+      else { x.moveTo(cx - r, iy + r * 0.6); x.lineTo(cx + r * 0.9, iy - r * 0.8); x.moveTo(cx + r * 0.2, iy - r * 0.8); x.lineTo(cx + r * 0.9, iy - r * 0.8); x.lineTo(cx + r * 0.9, iy - r * 0.1); }
+      x.stroke(); x.fillStyle = '#f2f5ff'; x.font = `700 ${H * 0.09}px ${F}`; x.fillText(label, cx, cy + ch * 0.28); x.globalAlpha = 1; });
+  } else {                                                   // end card
+    const k = (s - 13) / 3; mark(W / 2, H * 0.36, H * 0.3, 1);
+    x.globalAlpha = ease(k * 3); x.fillStyle = '#f2f5ff'; x.font = `700 ${H * 0.16}px ${F}`; x.fillText('KeshavBits', W / 2, H * 0.66);
+    x.fillStyle = grad(W * 0.3, W * 0.7); x.font = `600 ${H * 0.075}px ${F}`; x.fillText('keshavbits.tech', W / 2, H * 0.8); x.globalAlpha = 1;
+  }
+  x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = `600 ${H * 0.045}px ${F}`; x.fillText('AD', W - 14, 16); x.textAlign = 'center';
+  x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, H - 4, W, 4); x.fillStyle = grad(0, W); x.fillRect(0, H - 4, W * (s / 16), 4);
+}
+export function makeTV(kind) {
+  if (kind === 'ad') {
+    const [c, x] = cv(768, 432), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const draw = time => { adFrame(x, 768, 432, time); t.needsUpdate = true; };
+    draw(60); return { texture: t, draw };
+  }
   const [c, x] = cv(384, 216);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const draw = time => {

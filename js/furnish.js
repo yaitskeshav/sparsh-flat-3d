@@ -89,7 +89,8 @@ export function furnish(flat, M) {
 
   /* ---------- master bedroom work corner: motorised sit-stand desk, monitor, laptop, ergonomic chair ---------- */
   function workCorner() {
-    const cx = 32.3, cz = 19.7, TW = 4.0, TD = 2.0, SIT = 2.38, STAND = 3.72, wood = M.walnut, blk = M.blackMatte, alu = M.S({ color: '#c9ccd0', metalness: 0.9, roughness: 0.32, envMapIntensity: 0.9 });
+    const cx = 32.0, TW = 3.6, TD = 1.6, cz = 20.7 - TD / 2, SIT = 2.38, STAND = 3.72,           // kept short and shallow so the way past the bed to the balcony stays open
+     wood = M.walnut, blk = M.blackMatte, alu = M.S({ color: '#c9ccd0', metalness: 0.9, roughness: 0.32, envMapIntensity: 0.9 });
     const dl = device('bedSE.desk', 'Desk lights', 'bedSE'), gm = U.glow(dl, '#ffe2b8', 5); U.point(dl, cx, 4.5, cz - 0.3, 9, 3.0, '#ffe6c4');
     const scr = device('workstation', 'Monitor and laptop', 'bedSE', 'screen');
     // wallpaper shared by both screens: a soft dune gradient with a dock
@@ -105,32 +106,32 @@ export function furnish(flat, M) {
 
     // fixed base: two T-feet and the outer stage of each lifting column
     const base = grp(flat);
-    for (const sx of [-1, 1]) { rbox(base, blk, 0.26, 0.09, 1.9, cx + sx * 1.45, 0, cz, 0.03, 2); box(base, blk, 0.27, 1.72, 0.2, cx + sx * 1.45, 0.09, cz); }
+    for (const sx of [-1, 1]) { rbox(base, blk, 0.26, 0.09, 1.5, cx + sx * 1.35, 0, cz, 0.03, 2); box(base, blk, 0.27, 1.72, 0.2, cx + sx * 1.35, 0.09, cz); }
     bake(base);
     // everything that rides up and down with the top
     const rise = grp(flat, cx, SIT, cz); rise.userData.keep = true;
-    for (const sx of [-1, 1]) { box(rise, alu, 0.2, 2.1, 0.14, sx * 1.45, -2.18, 0); box(rise, blk, 0.3, 0.07, 1.5, sx * 1.45, -0.15, 0); }
-    box(rise, blk, 2.9, 0.07, 0.14, 0, -0.15, 0.3); box(rise, blk, 2.6, 0.18, 0.42, 0, -0.35, 0.7);                                        // crossbar and cable tray
+    for (const sx of [-1, 1]) { box(rise, alu, 0.2, 2.1, 0.14, sx * 1.35, -2.18, 0); box(rise, blk, 0.3, 0.07, 1.3, sx * 1.35, -0.15, 0); }
+    box(rise, blk, 2.7, 0.07, 0.14, 0, -0.15, 0.3); box(rise, blk, 2.4, 0.18, 0.32, 0, -0.35, 0.56);                                        // crossbar and cable tray
     rbox(rise, wood, TW, 0.1, TD, 0, -0.1, 0, 0.035, 3);
-    const pad = grp(rise, 1.35, -0.19, -TD / 2 + 0.06); box(pad, blk, 0.6, 0.09, 0.14, 0, 0, 0); box(pad, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.18, 0.045, 0.01, -0.16, 0.022, -0.072); for (let i = 0; i < 3; i++) box(pad, M.steel, 0.07, 0.045, 0.01, 0.02 + i * 0.1, 0.022, -0.072);
+    const pad = grp(rise, 1.2, -0.19, -TD / 2 + 0.06); box(pad, blk, 0.6, 0.09, 0.14, 0, 0, 0); box(pad, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.18, 0.045, 0.01, -0.16, 0.022, -0.072); for (let i = 0; i < 3; i++) box(pad, M.steel, 0.07, 0.045, 0.01, 0.02 + i * 0.1, 0.022, -0.072);
     const strip = box(rise, gm, TW - 0.5, 0.025, 0.03, 0, -0.13, TD / 2 - 0.05); strip.castShadow = false;                                // glow along the back edge
-    box(rise, M.S({ color: '#2b2e33', roughness: 0.95 }), 2.7, 0.012, 1.05, 0.1, 0, -0.38).castShadow = false;                            // felt desk mat
+    box(rise, M.S({ color: '#2b2e33', roughness: 0.95 }), 2.5, 0.012, 0.84, 0.1, 0, -0.34).castShadow = false;                            // felt desk mat
     // 27-inch monitor on a slim stand, screen toward the chair (north)
-    const mon = grp(rise, 0.25, 0, 0.5); box(mon, alu, 0.75, 0.03, 0.55, 0, 0, 0.08); cyl(mon, alu, 0.05, 0.05, 0.85, 0, 0.03, 0.14, 12);
+    const mon = grp(rise, 0.25, 0, 0.36); box(mon, alu, 0.75, 0.03, 0.55, 0, 0, 0.08); cyl(mon, alu, 0.05, 0.05, 0.85, 0, 0.03, 0.14, 12);
     rbox(mon, blk, 2.02, 1.18, 0.07, 0, 0.55, 0.02, 0.02, 2); const ms = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.1), sm); ms.position.set(0, 1.14, -0.016); ms.rotation.y = PI; mon.add(ms);
     cyl(mon, blk, 0.035, 0.035, 1.5, 0, 0, 0, 10).rotation.z = PI / 2; mon.children[mon.children.length - 1].position.set(0, 1.78, -0.06); box(mon, gm, 1.4, 0.012, 0.03, 0, 1.745, -0.07).castShadow = false;   // monitor light bar
     interactive(mon, { name: '27-inch monitor', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
     // laptop on a stand, lid open, angled toward the chair
-    const lap = grp(rise, -1.32, 0, 0.32, -0.42); for (const sx of [-1, 1]) { box(lap, alu, 0.05, 0.03, 0.7, sx * 0.38, 0, 0); const leg = box(lap, alu, 0.05, 0.42, 0.04, sx * 0.38, 0, 0.3); leg.rotation.x = -0.25; }
+    const lap = grp(rise, -1.2, 0, 0.3, -0.42); for (const sx of [-1, 1]) { box(lap, alu, 0.05, 0.03, 0.7, sx * 0.38, 0, 0); const leg = box(lap, alu, 0.05, 0.42, 0.04, sx * 0.38, 0, 0.3); leg.rotation.x = -0.25; }
     const deck = grp(lap, 0, 0.36, 0.02); deck.rotation.x = 0.2; rbox(deck, alu, 1.02, 0.045, 0.72, 0, 0, 0, 0.015, 2); box(deck, M.S({ color: '#17181b', roughness: 0.7 }), 0.9, 0.006, 0.36, 0, 0.045, 0.08); box(deck, M.S({ color: '#b9bcc0', roughness: 0.4, metalness: 0.6 }), 0.36, 0.004, 0.22, 0, 0.046, -0.22);
     const lid = grp(deck, 0, 0.045, 0.36); lid.rotation.x = -0.3; rbox(lid, alu, 1.02, 0.7, 0.025, 0, 0, 0, 0.012, 2); const ls = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6), sm); ls.position.set(0, 0.36, -0.014); ls.rotation.y = PI; lid.add(ls);
     interactive(lap, { name: 'MacBook on a stand', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
     // keyboard, mouse, mug, notebook, small plant
     rbox(rise, alu, 0.95, 0.03, 0.36, 0.1, 0.012, -0.42, 0.012, 2); box(rise, M.S({ color: '#f2f2f0', roughness: 0.5 }), 0.86, 0.008, 0.28, 0.1, 0.042, -0.42);
     const mouse = sph(rise, M.S({ color: '#f4f4f2', roughness: 0.35 }), 0.11, 0.95, 0.03, -0.42, 0.8, 0.42, 1.3, 14);
-    cyl(rise, M.ceramic, 0.12, 0.1, 0.3, 1.55, 0, -0.1, 16); rbox(rise, M.cushTerra, 0.55, 0.05, 0.75, -1.2, 0, -0.5, 0.01, 1).rotation.y = 0.2; cyl(rise, blk, 0.012, 0.012, 0.5, -0.85, 0.02, -0.5, 6).rotation.x = PI / 2;
-    cyl(rise, M.potWhite, 0.16, 0.12, 0.26, 1.6, 0, 0.62, 14); for (let i = 0; i < 7; i++) { const lf = sph(rise, i % 2 ? M.leaf : M.leafDark, 0.09, 1.6 + Math.cos(i * 0.9) * 0.1, 0.3 + (i % 3) * 0.07, 0.62 + Math.sin(i * 0.9) * 0.1, 1, 1.7, 1, 8); lf.rotation.z = Math.cos(i) * 0.5; }
-    const hs = grp(rise, -1.72, 0, -0.2); cyl(hs, blk, 0.2, 0.22, 0.03, 0, 0, 0, 16); cyl(hs, blk, 0.025, 0.025, 0.85, 0, 0.03, 0, 8);                      // headphone stand
+    cyl(rise, M.ceramic, 0.12, 0.1, 0.3, 1.45, 0, -0.2, 16); rbox(rise, M.cushTerra, 0.5, 0.05, 0.62, -0.78, 0, -0.5, 0.01, 1).rotation.y = 0.2; cyl(rise, blk, 0.012, 0.012, 0.45, -0.78, 0.06, -0.5, 6).rotation.x = PI / 2;
+    cyl(rise, M.potWhite, 0.16, 0.12, 0.26, 1.5, 0, 0.55, 14); for (let i = 0; i < 7; i++) { const lf = sph(rise, i % 2 ? M.leaf : M.leafDark, 0.09, 1.5 + Math.cos(i * 0.9) * 0.1, 0.3 + (i % 3) * 0.07, 0.55 + Math.sin(i * 0.9) * 0.1, 1, 1.7, 1, 8); lf.rotation.z = Math.cos(i) * 0.5; }
+    const hs = grp(rise, -1.5, 0, -0.55); cyl(hs, blk, 0.2, 0.22, 0.03, 0, 0, 0, 16); cyl(hs, blk, 0.025, 0.025, 0.85, 0, 0.03, 0, 8);                      // headphone stand
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 20, PI), blk); band.position.set(0, 0.86, 0); hs.add(band); for (const sx of [-1, 1]) { const cup = cyl(hs, blk, 0.16, 0.16, 0.1, 0, 0, 0, 16); cup.rotation.z = PI / 2; cup.position.set(sx * 0.3, 0.78, 0); }
     const st = { open: false, k: 0 }, lift = opener(st, k => { rise.position.y = lerp(SIT, STAND, k); }, rise, 2.6, 'motor');
     interactive(rise, { name: 'Motorised sit-stand desk', hint: () => st.open ? `Standing height ${ftin(STAND)} · click to lower` : `Sitting height ${ftin(SIT)} · click to raise`, click: () => { lift(); setTimeout(() => BUS.emit('motor', { obj: rise, open: false, done: true }), 2700); } });
@@ -140,9 +141,10 @@ export function furnish(flat, M) {
     rbox(w, blk, 0.5, 0.62, 0.42, cx + 0.45, 5.65, 20.45, 0.06, 2); cyl(w, M.S({ color: '#3a3d42', roughness: 0.6 }), 0.17, 0.17, 0.02, cx + 0.45, 5.86, 20.23, 20).rotation.x = PI / 2;                      // small speaker
     bake(w); I(w, 'Desk shelf');
     const ss = box(flat, gm, 3.3, 0.025, 0.03, cx, 5.52, 20.2); ss.castShadow = false;
-    frame(31.2, 4.35, 20.74, PI, 1.1, 1.5, M.art[4], 'Framed print', M.oak); frame(30.1, 4.4, 19.6, PI / 2, 1.2, 1.6, M.art[5], 'Framed print', M.black);
+    frame(cx - 0.95, 4.35, 20.74, PI, 1.1, 1.5, M.art[4], 'Framed print', M.oak); frame(30.1, 4.4, 19.6, PI / 2, 1.2, 1.6, M.art[5], 'Framed print', M.black);
     // ergonomic task chair: five-star base on castors, gas lift, mesh seat and back, lumbar pad, headrest, arms
-    const c = grp(flat, cx - 0.1, 0, 17.6, 0.22), mesh = M.S({ color: '#202327', roughness: 0.92 }), shell = M.S({ color: '#111214', roughness: 0.55, metalness: 0.2 });
+    const c = grp(flat, cx - 0.3, 0, 18.55, 0.14),                                                     // tucked in to the desk, clear of the walkway
+      mesh = M.S({ color: '#202327', roughness: 0.92 }), shell = M.S({ color: '#111214', roughness: 0.55, metalness: 0.2 });
     for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.3, lg = box(c, shell, 1.05, 0.08, 0.13, Math.cos(a) * 0.52, 0.2, Math.sin(a) * 0.52); lg.rotation.y = -a; lg.rotation.z = 0; sph(c, shell, 0.1, Math.cos(a) * 1.02, 0.1, Math.sin(a) * 1.02, 1, 1, 1, 10); }
     cyl(c, alu, 0.07, 0.07, 1.0, 0, 0.26, 0, 12); cyl(c, shell, 0.11, 0.11, 0.35, 0, 0.26, 0, 12); box(c, shell, 0.7, 0.14, 0.8, 0, 1.24, 0);
     rbox(c, mesh, 1.55, 0.2, 1.5, 0, 1.38, 0.05, 0.09, 3);
@@ -182,6 +184,50 @@ export function furnish(flat, M) {
     // bedroom 2: on the north wall in the open duct between the two wings
     unit(32.0, 5.6, -0.62, PI, 'bedNE.ac', 'bedroom 2', 'Bracketed in the duct between the wings, behind the indoor unit', true);
   }
+
+  /* ---------- outside the main door, in the lift lobby: name plate, door surround, toran, bench, planter ---------- */
+  function entrance() {
+    const g = grp(flat), X = 7.14, lob = DEV.lobby, gm = U.glow(lob, '#ffd9a0', 4.5), HI = '"Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Mangal", sans-serif';
+    // fluted walnut portal round the door, with a brass line and a wash of light under the head
+    for (const [z0, z1] of [[4.32, 4.7], [7.85, 8.08]]) { box(g, M.walnut, 0.14, 7.0, z1 - z0, X - 0.07, 0, (z0 + z1) / 2); for (let z = z0 + 0.05; z < z1 - 0.02; z += 0.1) cyl(g, M.walnut, 0.04, 0.04, 7.0, X - 0.14, 0, z, 8); }
+    box(g, M.walnut, 0.14, 0.75, 3.76, X - 0.07, 7.0, 6.2); box(g, M.brass, 0.15, 0.03, 3.16, X - 0.075, 6.985, 6.275);
+    const wash = box(flat, gm, 0.05, 0.03, 3.0, X - 0.16, 7.02, 6.275); wash.castShadow = false;
+    // name plate: brass Devanagari lettering on dark walnut, lit from behind
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 420; const x = cv.getContext('2d'), wd = x.createLinearGradient(0, 0, 1024, 420);
+    wd.addColorStop(0, '#3a2a20'); wd.addColorStop(0.5, '#4a3628'); wd.addColorStop(1, '#33241b'); x.fillStyle = wd; x.fillRect(0, 0, 1024, 420);
+    for (let i = 0; i < 70; i++) { x.strokeStyle = `rgba(${20 + (i * 37) % 40},${12 + (i * 17) % 24},8,0.25)`; x.lineWidth = 1 + (i % 3); x.beginPath(); const yy = (i * 53) % 420; x.moveTo(0, yy); x.bezierCurveTo(340, yy + 8 - (i % 5) * 4, 680, yy - 10 + (i % 7) * 3, 1024, yy + 4); x.stroke(); }
+    const br = x.createLinearGradient(0, 110, 0, 320); br.addColorStop(0, '#f3d9a0'); br.addColorStop(0.5, '#d1a65a'); br.addColorStop(1, '#a87a38');
+    x.strokeStyle = br; x.lineWidth = 5; x.strokeRect(26, 26, 972, 368); x.lineWidth = 1.5; x.strokeRect(40, 40, 944, 340);
+    x.fillStyle = br; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 8; x.shadowOffsetY = 4; x.font = `600 190px ${HI}`; x.fillText('झा निवास', 512, 200);
+    x.shadowColor = 'transparent'; x.fillRect(402, 330, 220, 3); x.beginPath(); x.arc(512, 331.5, 9, 0, 7); x.fill();
+    const nt = new THREE.CanvasTexture(cv); nt.colorSpace = THREE.SRGBColorSpace; nt.anisotropy = 8;
+    box(g, M.black, 0.05, 1.0, 2.36, X - 0.045, 5.5, 3.2); const halo = box(flat, gm, 0.03, 0.94, 2.3, X - 0.03, 5.53, 3.2); halo.castShadow = false;
+    const np = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshStandardMaterial({ map: nt, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.4 })); np.position.set(X - 0.085, 6.0, 3.2); np.rotation.y = -PI / 2; np.userData.keep = true;
+    const npg = grp(flat); npg.add(np); I(npg, 'Name plate · झा निवास', 'Jha Niwaas, in brass lettering on walnut');
+    // video doorbell on the left pier
+    box(g, M.black, 0.05, 0.62, 0.24, X - 0.165, 4.2, 4.5); cyl(g, M.screen, 0.06, 0.06, 0.02, X - 0.2, 4.62, 4.5, 14).rotation.z = PI / 2; const led = box(flat, new THREE.MeshBasicMaterial({ color: '#7fe3ff' }), 0.012, 0.03, 0.12, X - 0.195, 4.32, 4.5); led.castShadow = false;
+    // toran over the door: marigolds on a string with mango leaves
+    const mar = [M.S({ color: '#f08a1c', roughness: 0.8 }), M.S({ color: '#f6c02a', roughness: 0.8 })], lf = M.S({ color: '#3f7a35', roughness: 0.7, side: THREE.DoubleSide });
+    for (let i = 0; i <= 26; i++) { const t = i / 26, z = 4.78 + t * 3.0, y = 6.92 - Math.sin(t * PI) * 0.26; sph(g, mar[i % 2], 0.075, X - 0.2, y, z, 1, 0.85, 1, 8);
+      if (i % 3 === 1) { const leaf = box(g, lf, 0.012, 0.34, 0.13, X - 0.2, y - 0.4, z); leaf.rotation.x = (i % 2 ? 0.12 : -0.12); sph(g, mar[(i + 1) % 2], 0.06, X - 0.2, y - 0.46, z, 1, 0.85, 1, 8); } }
+    // a shoe bench against the facing wall, a print and two wall lights over it
+    const bx0 = 1.7, bz = 6.2; rbox(g, M.walnut, 1.15, 1.35, 3.1, bx0 + 0.6, 0.22, bz, 0.03, 1); for (const z of [bz - 1.3, bz + 1.3]) for (const dx of [0.2, 1.0]) cyl(g, M.black, 0.04, 0.03, 0.22, bx0 + dx, 0, z, 8);
+    box(g, M.darkWood, 0.012, 1.25, 0.012, bx0 + 1.18, 0.27, bz); for (const z of [bz - 0.25, bz + 0.25]) box(g, M.brass, 0.03, 0.4, 0.03, bx0 + 1.19, 0.75, z);
+    rbox(g, M.cushSage, 1.1, 0.22, 3.0, bx0 + 0.6, 1.57, bz, 0.08, 3); rbox(g, M.cushTerra, 0.9, 0.8, 0.3, bx0 + 0.3, 1.78, bz - 1.0, 0.12, 3).rotation.z = 0.2;
+    for (const [z, mat] of [[bz + 1.95, M.black], [bz + 2.3, M.S({ color: '#8a5a3a', roughness: 0.7 })]]) for (const dx of [0, 0.36]) rbox(g, mat, 0.3, 0.2, 0.8, 5.2 + dx, 0, z - 0.6, 0.08, 2).rotation.y = 0.05 * (dx ? 1 : -1);          // two pairs of footwear by the door
+    for (const z of [bz - 1.25, bz + 1.25]) { cyl(g, M.brass, 0.05, 0.05, 0.5, bx0 + 0.1, 5.3, z, 10); const sh = box(flat, gm, 0.1, 0.7, 0.16, bx0 + 0.12, 5.2, z); sh.castShadow = false; }
+    bake(g); I(g, 'Entrance', 'Walnut door surround, marigold toran, video doorbell and a shoe bench');
+    frame(bx0 + 0.04, 5.6, bz, PI / 2, 1.7, 2.2, M.art[6], 'Lotus line print', M.oak);
+    collider(bx0, bz - 1.6, bx0 + 1.2, bz + 1.6);
+    plant(6.45, 3.3, 'snake', 0.8, M.potChar);
+    // coir doormat with a welcome in Hindi
+    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 320; const m2 = mc.getContext('2d'); m2.fillStyle = '#b08a55'; m2.fillRect(0, 0, 512, 320);
+    for (let i = 0; i < 5200; i++) { const v = 120 + (i * 7919) % 90; m2.fillStyle = `rgba(${v},${v * 0.76 | 0},${v * 0.44 | 0},0.55)`; m2.fillRect((i * 131) % 512, (i * 977) % 320, 2, 1 + (i % 3)); }
+    m2.strokeStyle = '#3b2a1c'; m2.lineWidth = 10; m2.strokeRect(16, 16, 480, 288); m2.fillStyle = '#2f2118'; m2.textAlign = 'center'; m2.textBaseline = 'middle'; m2.font = `700 110px ${HI}`; m2.fillText('स्वागतम्', 256, 165);
+    const mt = new THREE.CanvasTexture(mc); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8;
+    const mg = new THREE.PlaneGeometry(2.7, 1.7); mg.rotateX(-PI / 2); mg.rotateY(-PI / 2); const mat = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ map: mt, roughness: 1 })); mat.position.set(6.0, 0.062, 6.28); mat.receiveShadow = true; mat.userData.keep = true;
+    const mtg = grp(flat); mtg.add(mat); I(mtg, 'Coir doormat', 'स्वागतम् · welcome');
+  }
   function bed(x, z, ry, w, L, name, { frame = M.walnut, head = M.sofaDark, duvet = M.beddingGrey, throwM = M.throwTerra, cush = [] } = {}) {
     const g = grp(flat, x, 0, z, ry);                     // head toward local -z
     legs4(g, M.black, w, L, 0.35, 0.07, 0.3);
@@ -194,7 +240,7 @@ export function furnish(flat, M) {
     rbox(g, duvet, w + 0.08, 0.32, L * 0.64, 0, 1.72, L * 0.18, 0.14);
     rbox(g, M.linen, w + 0.08, 0.1, 0.9, 0, 2.0, L * 0.18 - L * 0.32 + 0.4, 0.05);
     rbox(g, throwM, w + 0.1, 0.1, 1.4, 0, 2.03, L / 2 - 1.3, 0.05);
-    bake(g); I(g, name, 'Mattress size; the frame and headboard add about 3 inches'); g.userData.ia.dim = `${ftin(w)} × ${ftin(L)}`; g.userData.ia.dimCap = 'Mattress · width × length'; foot(x, z + 0, ry, w + 0.15, L + 0.35);
+    bake(g); I(g, name, 'Mattress size; the frame and headboard add about 3 inches'); g.userData.ia.dim = `${ftin(w)} × ${ftin(L)}`; g.userData.ia.dimCap = 'Mattress · width × length'; foot(x, z + 0, ry, w + 0.1, L + 0.04);
   }
   function nightstand(x, z, ry, mat = M.walnut) {
     const g = grp(flat, x, 0, z, ry);
@@ -338,31 +384,38 @@ export function furnish(flat, M) {
      LIVING ROOM
      ===================================================================== */
   { // TV wall on the north side, as drawn in the prospectus
-    const g = grp(flat), b = new Batch(FT);
-    b.box(M.marble, 12.95, 20.6, 0.95, 8.4, 4.44, 4.55);
-    for (let i = 0; i < 14; i++) b.box(M.walnutW, 10.95 + i * 0.14, 10.95 + i * 0.14 + 0.1, 0, H - 0.46, 4.44, 4.56 + (i % 2) * 0.03);
-    b.box(M.walnutW, 13.0, 20.5, 0.95, 1.95, 4.55, 5.85);
-    b.box(M.graniteW, 12.98, 20.52, 1.95, 2.0, 4.53, 5.87);
+    const g = grp(flat), b = new Batch(FT), zw = 4.44, stone = M.S({ color: '#2b2d31', roughness: 0.5, metalness: 0.05, envMapIntensity: 0.3 }), lacq = M.S({ color: '#ebe6dd', roughness: 0.32, envMapIntensity: 0.3 });
+    // left: full-height fluted oak
+    b.box(M.oakW, 10.95, 13.3, 0, H - 0.46, zw, zw + 0.06);
+    { const fl = new THREE.CylinderGeometry(0.058, 0.058, H - 0.46, 10, 1, true, -PI / 2, PI); fl.rotateY(PI); for (let i = 0; i < 19; i++) b.geo(M.oakW, fl, new THREE.Matrix4().makeTranslation(11.02 + i * 0.123, (H - 0.46) / 2, zw + 0.06)); }
+    // the screen wall: one dark stone slab standing off the wall, with fine brass inlays
+    b.box(stone, 13.5, 20.5, 0.95, 8.35, zw + 0.04, zw + 0.14);
+    b.box(M.brass, 13.5, 20.5, 6.62, 6.64, zw + 0.14, zw + 0.146); b.box(M.brass, 19.62, 19.64, 0.95, 8.35, zw + 0.14, zw + 0.146);
+    // a long, low floating console: lacquer drawers, a walnut top that wraps down one end, an open walnut niche
+    b.box(lacq, 14.6, 20.45, 1.1, 2.02, zw + 0.14, zw + 1.42); b.box(M.walnutW, 12.3, 20.5, 2.02, 2.09, zw + 0.1, zw + 1.46); b.box(M.walnutW, 20.45, 20.5, 1.1, 2.02, zw + 0.1, zw + 1.46);
+    b.box(M.walnutW, 12.3, 14.6, 1.1, 1.16, zw + 0.1, zw + 1.46); b.box(M.walnutW, 12.3, 12.36, 1.16, 2.02, zw + 0.1, zw + 1.46); b.box(M.walnutW, 14.54, 14.6, 1.16, 2.02, zw + 0.1, zw + 1.46); b.box(M.walnutW, 12.36, 14.54, 1.16, 2.02, zw + 0.1, zw + 0.16);
     b.build(g);
-    for (let i = 0; i < 4; i++) box(g, M.darkWood, 0.02, 0.9, 0.02, 14.875 + i * 1.875, 1.0, 5.86);
-    box(g, M.black, 3.2, 0.2, 0.3, 16.75, 2.0, 5.1);                                     // soundbar
-    const vg = grp(g, 13.7, 2.0, 5.2); vase(vg, 0, 0, 0, M.potTerra, 1.1);
-    books(g, 19.6, 2.0, 5.2, 4, 0.3); sph(g, M.brass, 0.16, 19.6, 2.55, 5.2, 1, 1, 1, 12);
-    bake(g); I(g, 'TV wall and console', 'Marble back panel with a floating walnut console');
-    collider(12.95, 4.44, 20.6, 5.9);
+    for (const x of [16.55, 18.5]) box(g, M.blackMatte, 0.02, 0.88, 0.02, x, 1.12, zw + 1.42); box(g, M.blackMatte, 5.83, 0.02, 0.02, 17.52, 1.94, zw + 1.42);       // shadow gaps between push-open fronts
+    box(g, M.black, 3.4, 0.2, 0.3, 16.75, 2.09, zw + 0.75); box(g, M.S({ color: '#3a3d42', roughness: 0.7 }), 3.3, 0.14, 0.01, 16.75, 2.12, zw + 0.9);                // soundbar
+    books(g, 13.0, 1.16, zw + 0.75, 4, 0.2); rbox(g, M.blackMatte, 0.55, 0.62, 0.5, 14.0, 1.16, zw + 0.7, 0.06, 2); cyl(g, M.S({ color: '#3a3d42', roughness: 0.6 }), 0.18, 0.18, 0.02, 14.0, 1.4, zw + 0.96, 20).rotation.x = PI / 2;
+    const vg = grp(g, 13.0, 2.09, zw + 0.8); vase(vg, 0, 0, 0, M.potTerra, 1.15);
+    lathe(g, M.ceramic, [[0, 0], [0.22, 0], [0.34, 0.2], [0.3, 0.5], [0.14, 0.72], [0.1, 0.95], [0.16, 1.0], [0, 1.0]], 13.75, 2.09, zw + 0.7, 20);
+    books(g, 19.55, 2.09, zw + 0.75, 3, 0.3); sph(g, M.brass, 0.17, 19.55, 2.45, zw + 0.75, 1, 1, 1, 14); cyl(g, M.ceramic, 0.36, 0.22, 0.2, 18.5, 2.09, zw + 0.8, 22);
+    bake(g); I(g, 'TV wall and console', 'Fluted oak, a dark stone screen wall with brass inlay and a light halo, and a floating console');
+    collider(12.25, 4.44, 20.55, 5.95);
 
-    const d = device('tv', 'Television', 'living', 'tv'), tv = makeTV();
+    const d = device('tv', 'Television', 'living', 'tv'), tv = makeTV('ad');
     const tg = grp(flat, 16.75, 3.15, 4.62); d.obj = tg;
     rbox(tg, M.black, 4.85, 2.78, 0.1, 0, 0, 0.05, 0.03, 2);
     const scrM = new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.14, metalness: 0.3, envMapIntensity: 0.8, emissive: '#ffffff', emissiveMap: tv.texture, emissiveIntensity: 0 });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(4.72, 2.65), scrM); scr.position.set(0, 1.39, 0.105); tg.add(scr);
     const tvLight = U.point(d, 16.75, 4.4, 7.2, 14, 5, '#a9c4ff');
     const back = device('tv.back', 'TV backlight', 'living'), bm = U.glow(back, '#ffb873', 4);
-    const bl = box(flat, bm, 4.4, 0.05, 0.04, 16.75, 3.1, 4.6); bl.castShadow = false; const bl2 = box(flat, bm, 4.4, 0.05, 0.04, 16.75, 5.95, 4.6); bl2.castShadow = false;
-    U.point(back, 16.75, 4.6, 5.0, 5, 3, '#ffb873');
+    for (const [w, hh, x, y] of [[0.05, 7.4, 13.46, 0.95], [0.05, 7.4, 20.54, 0.95], [7.1, 0.05, 17.0, 8.37], [8.1, 0.03, 16.4, 1.06]]) { const bl = box(flat, bm, w, hh, 0.04, x, y, y < 1.1 ? 5.6 : 4.5); bl.castShadow = false; }   // halo round the stone, glow under the console
+    U.point(back, 16.75, 4.6, 5.0, 5, 3, '#ffb873'); U.point(back, 16.4, 0.7, 5.5, 3, 2.4, '#ffb873');
     d.fx.push(k => { scrM.emissiveIntensity = 1.5 * k; scrM.color.set(k > 0.02 ? '#000000' : '#07080a'); });
     ANIM.push((dt, t) => { if (!d.on) return false; tv.draw(t * 10); tvLight.intensity = 3 * d.k * (0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.37)); return true; });
-    interactive(tg, { name: '65-inch television', hint: () => d.on ? 'Playing · click to switch off' : 'Click to switch on', click: toggler('tv') });
+    interactive(tg, { name: '65-inch television', hint: () => d.on ? 'Playing the KeshavBits advert · click to switch off' : 'Click to switch on', click: toggler('tv') });
   }
   // an L-shaped sofa in the south-west corner, its back close to the balcony slider; the east end of the slider opens, and a 3 ft 5 in walkway leads to it
   sofaL();
@@ -675,22 +728,21 @@ export function furnish(flat, M) {
   lamp(33.62, 1.6, 11.5, 'bedSE.lamps', 'Bedside lamp'); lamp(40.98, 1.6, 11.5, 'bedSE.lamps', 'Bedside lamp');
   { const rg = grp(flat, 37.6, 0, 15.9); rbox(rg, M.rugPlain, 7.2, 0.05, 5.0, 0, 0.012, 0, 0.02, 1).castShadow = false; I(rg, 'Wool rug'); }
   { // a compact dresser with a round mirror on the west wall
-    const g = grp(flat), zc = 16.3;
-    rbox(g, M.walnut, 1.2, 2.2, 2.4, 30.7, 0.45, zc, 0.04, 1); for (const z of [zc - 1.0, zc + 1.0]) for (const x of [30.3, 31.1]) cyl(g, M.black, 0.04, 0.03, 0.45, x, 0, z, 8);
+    const g = grp(flat), zc = 16.2;
+    rbox(g, M.walnut, 1.2, 2.2, 2.2, 30.7, 0.45, zc, 0.04, 1); for (const z of [zc - 0.9, zc + 0.9]) for (const x of [30.3, 31.1]) cyl(g, M.black, 0.04, 0.03, 0.45, x, 0, z, 8);
     for (const z of [zc - 0.6, zc + 0.6]) for (const y of [1.0, 1.75]) box(g, M.brass, 0.03, 0.03, 0.4, 31.31, y + 0.3, z);
-    box(g, M.darkWood, 0.012, 2.1, 0.012, 31.305, 0.5, zc); box(g, M.darkWood, 0.012, 0.012, 2.3, 31.305, 1.55, zc);
+    box(g, M.darkWood, 0.012, 2.1, 0.012, 31.305, 0.5, zc); box(g, M.darkWood, 0.012, 0.012, 2.1, 31.305, 1.55, zc);
     const mr = cyl(g, M.mirror, 0.95, 0.95, 0.04, 0, 0, 0, 44); mr.rotation.z = PI / 2; mr.position.set(30.1, 5.0, zc);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.04, 8, 48), M.brass); rim.rotation.y = PI / 2; rim.position.set(30.11, 5.0, zc); g.add(rim);
     vase(g, 30.7, 2.65, zc - 0.8, M.ceramic, 0.7); books(g, 30.7, 2.65, zc + 0.75, 3, 1.5); cyl(g, M.brass, 0.2, 0.2, 0.03, 30.7, 2.65, zc, 16);
     cyl(g, M.glassCab, 0.07, 0.07, 0.3, 30.65, 2.68, zc - 0.05, 8); cyl(g, M.glassCab, 0.06, 0.06, 0.22, 30.8, 2.68, zc + 0.1, 8);
-    bake(g); I(g, 'Dresser and mirror'); collider(30.05, 15.05, 31.35, 17.55);
-    const p = grp(flat, 32.2, 0, 15.5); rbox(p, M.cushTerra, 1.3, 1.2, 1.3, 0, 0, 0, 0.35, 4); bake(p); I(p, 'Pouf');
+    bake(g); I(g, 'Dresser and mirror'); collider(30.05, 15.05, 31.35, 17.35);
   }
   workCorner();
   plant(40.6, 19.3, 'areca', 0.62, M.potWhite);
   wardrobe(42.07, 12.86, -PI / 2, 4.1, 2.0, 'Master wardrobe', M.sandLam);
   fan(36.4, 15.9, 'bedSE.fan', 'Master bedroom fan', 'bedSE');
-  ac(32.3, 7.55, 20.75, PI, 'bedSE.ac', 'Master bedroom AC', 'bedSE');           // south wall: its pipes cross the toilet ceiling to the screened service ledge
+  ac(32.0, 7.55, 20.75, PI, 'bedSE.ac', 'Master bedroom AC', 'bedSE');           // south wall: its pipes cross the toilet ceiling to the screened service ledge
   curtain('bedSE', 'Master bedroom curtains', 'y', 41.7, 15.35, 20.72, M.curtainSand);
   switchPanel(30.07, 4.3, 14.5, PI / 2, ['bedSE.main', 'bedSE.cove', 'bedSE.lamps', 'bedSE.fan']);
   switchPanel(34.55, 4.3, 20.75, PI, ['toiS', 'exh.toiS']); switchPanel(41.4, 4.3, 20.75, PI, ['balcony']);
@@ -765,9 +817,10 @@ export function furnish(flat, M) {
   fan(5.4, 19.6, 'bedW.fan', 'Bedroom 3 fan', 'bedW');
   ac(10.38, 7.55, 21.5, -PI / 2, 'bedW.ac', 'Bedroom 3 AC', 'bedW');             // beside the wardrobe: a short run over its loft to the outside wall
   outdoorUnits();                                                                 // after every indoor unit exists
+  entrance();
   curtain('bedW', 'Bedroom 3 curtains', 'x', 24.6, 0.5, 5.72, M.curtainDark);
   switchPanel(6.7, 4.3, 12.84, 0, ['bedW.main', 'bedW.cove', 'bedW.lamps', 'bedW.fan']);
-  frame(10.38, 6.9, 19.6, -PI / 2, 2.2, 2.8, M.art[5], 'Geometric print', M.oak);
+  frame(10.38, 6.6, 17.2, -PI / 2, 2.2, 2.8, M.art[5], 'Geometric print', M.oak);
 
   /* =====================================================================
      BATHROOMS: stone-look wall tile with a finger-tile feature wall, matt black fittings, backlit mirrors, exhaust fans

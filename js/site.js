@@ -331,7 +331,7 @@ export function buildSite(M) {
     im3.renderOrder = 2; site.add(im1, im2, im3);
   }
   const cars = [];
-  let fleet, covers, realVehicles, traffic = null, detail = false;
+  let fleet, covers, realVehicles, traffic = null, parkedReal = null, loading = null, detail = false;
   {
     // traffic keeps left: northbound on the plot-side service lane, southbound on the far one; the cross road stops at the junction
     const GROUND = 14, DECK = 6, N = GROUND + DECK, parked = [], laneW = [147, 160], laneE = [258, 271];
@@ -339,7 +339,7 @@ export function buildSite(M) {
     for (const [x, z] of [[58, 91], [30, 216], [70, 216]]) parked.push([x, z, PI / 2]);
     // stilt parking under Towers A and C: nose-in along the west side, two cars to a bay
     for (const key of ['C', 'A']) [-23.7, -17.8, -10.0, 4.0, 10.0, 17.8, 23.7].forEach((z, k) => { if ((k * 5 + (key === 'A' ? 2 : 0)) % 7 < 5) parked.push([TOWER[key].x - 37.3, TOWER[key].z + z, k % 2 ? PI / 2 : -PI / 2]); });
-    const total = N;                                  // the modelled cars are now only the moving traffic; parked vehicles are real models (vehicles.js)
+    const total = N + parked.length;                  // light stand-ins for every car; the real models replace them when you are on foot (vehicles.js)
     fleet = carFleet(site, M, total, i => (i * 7 + 3) % 5);
     const cols = ['#b4b4b0', '#bcbcb8', '#9a9ea3', '#70757c', '#3a3f47', '#741a1d', '#2c4666', '#1b1c1e', '#9a9486', '#b0b0ac'], c = new THREE.Color();
     for (let i = 0; i < total; i++) fleet.tint(i, c.set(cols[(r() * cols.length) | 0]));
@@ -354,6 +354,7 @@ export function buildSite(M) {
     }
     dummy.scale.set(1, 1, 1);
     for (let i = 0; i < N; i++) { dummy.position.set(0, -60, 0); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); fleet.set(i, dummy.matrix); }
+    parked.forEach(([x, z, ry], k) => { dummy.position.set(x, 0.25, z); dummy.rotation.set(0, ry, 0); dummy.updateMatrix(); fleet.set(N + k, dummy.matrix); });
     fleet.commit(); cars.N = N;
     // footprints, for anyone walking round them
     const under = [[TOWER.C.x - 37.3, TOWER.C.z - 17.8, PI / 2], [TOWER.C.x - 37.3, TOWER.C.z + 10.0, -PI / 2], [TOWER.A.x - 37.3, TOWER.A.z + 17.8, PI / 2]];
@@ -361,24 +362,28 @@ export function buildSite(M) {
     cars.parked = parked.map(([x, z, ry]) => { const cs = Math.abs(Math.cos(ry)), sn = Math.abs(Math.sin(ry)); return [x, z, (5.8 * cs + 14 * sn) / 2, (14 * cs + 5.8 * sn) / 2]; });
     for (const [x, z] of under) cars.parked.push([x, z, 7.3, 3.0]);
     // real cars in the parked positions
-    const mix = ['city', 'wagonr', 'swift', 'city', 'wagonr', 'creta', 'city', 'wagonr', 'swift', 'city', 'wagonr'], spots = { city: [], wagonr: [], swift: [], creta: [], activa: [], scooter: [], fz16: [], cycle: [] };
+    const mix = ['city', 'wagonr', 'swift', 'city', 'city', 'creta', 'city', 'wagonr', 'swift', 'city', 'city'], spots = { city: [], wagonr: [], swift: [], creta: [], activa: [], scooter: [], fz16: [], cycle: [] };
     const tints = { city: ['#8d9196', '#e6e6e2', '#2a2d33', '#6e1418', '#b9b5a8', '#3a4a5e'], wagonr: ['#e8e8e4', '#a7abb0', '#b4a98f', '#35506e', '#7b7f85', '#6a1c22'], creta: ['#e9e9e6', '#111214', '#8c0d0d'] };
-    parked.forEach(([x, z, ry], k) => { const key = mix[k % mix.length], t = tints[key]; spots[key].push([x, 0.25, z, ry, t && t[(k * 3 + (k >> 2)) % t.length]]); });
+    const zoneOf = (x, z) => (x > 100 ? 'E' : z < 130 ? 'C' : z > 180 ? 'A' : 'E');          // under Tower C, under Tower A, or out in the open
+    parked.forEach(([x, z, ry], k) => { const key = mix[k % mix.length], t = tints[key]; spots[key].push([x, 0.25, z, ry, t && t[(k * 3 + (k >> 2)) % t.length], zoneOf(x, z)]); });
     // two-wheelers: rows beside the stair core under Towers C and A, one row at the north end, a few by the Tower C entrance
-    const two = ['activa', 'fz16', 'activa', 'scooter', 'activa', 'activa', 'fz16', 'activa', 'scooter', 'fz16', 'activa', 'activa'];
-    let n2 = 0; const bike = (x, z, ry) => { spots[two[n2++ % two.length]].push([x, 0.25, z, ry + (r() - 0.5) * 0.12]); cars.parked.push([x, z, 1.1, 1.1]); };
+    const two = ['activa', 'fz16', 'activa', 'scooter', 'activa', 'activa', 'scooter', 'activa', 'activa', 'fz16', 'activa', 'scooter'];
+    let n2 = 0; const bike = (x, z, ry) => { spots[two[n2++ % two.length]].push([x, 0.25, z, ry + (r() - 0.5) * 0.12, null, zoneOf(x, z)]); cars.parked.push([x, z, 1.1, 1.1]); };
     for (const [key, core, south] of [['C', 6.95, true], ['A', 8, false]]) {
       const T = TOWER[key];
       for (const dx of [-20.6, -15.6, -13.2, -10.8]) { bike(T.x + dx, T.z - core - 3.5, PI); if (south) bike(T.x + dx, T.z + core + 3.5, 0); }
       for (const dx of [-16.6, -14.2, -11.8, -9.4]) bike(T.x + dx, T.z - 20.8, 0);
-      for (const dx of [-3.4, -1.2]) { spots.cycle.push([T.x + dx, 0.25, T.z - 21, 0.08]); cars.parked.push([T.x + dx, T.z - 21, 0.9, 1.1]); }
+      for (const dx of [-3.4, -1.2]) { spots.cycle.push([T.x + dx, 0.25, T.z - 21, 0.08, null, key]); cars.parked.push([T.x + dx, T.z - 21, 0.9, 1.1]); }
     }
     for (const dx of [-18.8, -16.4, 16.6]) bike(TOWER.C.x + dx, TOWER.C.z + 31.4, PI);
-    spots.cycle.push([31.6, 0.25, 214.6, PI / 2]);                                          // one left by the club house stair
-    realVehicles = parkVehicles(site, spots);
-    // the same real models drive the roads and the flyover; the modelled cars stand in until they load, and whenever the view is too far away to tell
-    const drive = []; for (let i = 0; i < N; i++) drive.push(['city', 'swift', 'city', 'wagonr'][i % 4]);
-    movingFleet(site, drive, { city: tints.city, wagonr: tints.wagonr }).then(t => { if (t.ready) { traffic = t; site.userData.setDetail(detail); } });
+    spots.cycle.push([31.6, 0.25, 214.6, PI / 2, null, 'E']);                               // one left by the club house stair
+    // The real models (31 MB, about two million triangles) are fetched the first time you walk the grounds, never before.
+    realVehicles = () => loading || (loading = (async () => {
+      parkedReal = await parkVehicles(site, spots);
+      const drive = []; for (let i = 0; i < N; i++) drive.push(['city', 'swift', 'city'][i % 3]);
+      const t = await movingFleet(site, drive, { city: tints.city }); if (t.ready) traffic = t;
+      site.userData.setDetail(detail); if (site.userData.onVehicles) site.userData.onVehicles();
+    })());
   }
 
   /* ---------- flat marker for the overview ---------- */
@@ -393,10 +398,17 @@ export function buildSite(M) {
   }
 
   site.userData = {
-    towerC: tC, marker, named: hood.named, fly, ground: buildGround(site, M, tC.g, TOWER, cars.parked), natureReady: Promise.all([nature.ready, covers, realVehicles]),
+    towerC: tC, marker, named: hood.named, fly, ground: buildGround(site, M, tC.g, TOWER, cars.parked), natureReady: Promise.all([nature.ready, covers]), eye: [70, 150],
     // k: 0 by day, 1 at night
     // close views (on foot, or the society and tower overviews) get the real traffic models; from inside the flat the light stand-ins do
-    setDetail(on) { detail = on; if (traffic) { traffic.show(on); fleet.show(!on); } },
+    // on foot the real vehicle models are shown; every other view uses the light stand-ins, which look the same from a distance
+    setDetail(on) {
+      detail = on; if (on) realVehicles();
+      const real = on && !!parkedReal;
+      if (parkedReal) parkedReal.show(real); if (traffic) traffic.show(real); fleet.show(!real);
+    },
+    // called while walking: the cars under a tower are only worth drawing when you are near that tower
+    cullVehicles() { const z = site.userData.eye[1]; if (parkedReal) parkedReal.cull(zone => zone === 'C' ? z < TOWER.C.z + 110 : zone === 'A' ? z > TOWER.A.z - 110 : true); },
     setWet(k) { M.asphalt.roughness = lerp(1, 0.32, k); M.asphalt.color.setScalar(lerp(1, 0.55, k)); M.paver.roughness = lerp(1, 0.45, k); M.paver.color.setScalar(lerp(1, 0.7, k)); M.footpath.roughness = lerp(0.9, 0.5, k); },
     setNight(k) {
       M.towerGlassLit.emissiveIntensity = 1.7 * k; M.shopGlass.emissiveIntensity = 1.3 * k;
@@ -406,13 +418,14 @@ export function buildSite(M) {
       for (const m of glow) { if (m.isMeshBasicMaterial) m.color.setScalar(0.55 + 1.6 * k); else m.emissiveIntensity = 0.4 + 4 * k; }
     },
     tick(dt) {
+      const real = traffic && detail, eye = site.userData.eye; if (real) traffic.begin();
       for (let i = 0; i < cars.N; i++) {
         const c = cars[i]; c.p += c.v * dt; if (c.p > c.hi) c.p = c.lo; if (c.p < c.lo) c.p = c.hi;
         if (c.ns) dummy.position.set(c.x, c.deck ? fly.deckTop(c.p) + 0.12 : 0.06, c.p); else dummy.position.set(c.p, 0.05, c.z);
         dummy.rotation.set(0, c.ry, 0); dummy.scale.setScalar(c.deck && !fly.finished ? 0.0001 : 1); dummy.updateMatrix();
-        fleet.set(i, dummy.matrix); if (traffic && detail) traffic.set(i, dummy.matrix);
+        if (real) traffic.set(i, dummy.matrix, Math.hypot(dummy.position.x - eye[0], dummy.position.z - eye[1]) < 700); else fleet.set(i, dummy.matrix);
       }
-      fleet.moved(); if (traffic && detail) traffic.moved();
+      if (real) traffic.end(); else fleet.moved();
     },
   };
   return site;

@@ -35,16 +35,19 @@ async function start() {
   catch (e) { $('#loadMsg').textContent = 'This browser could not start WebGL, which the 3D model needs. Try a current version of Chrome, Edge, Safari or Firefox.'; return; }
   // power presets: how sharp, how much post-processing, and how long things keep moving after you stop
   const POWER = {
-    battery: { dpr: 1, fx: false, idle: 2500, shadow: 2048, note: 'Lowest GPU use: standard resolution, no soft-shadow pass, and the scene sleeps 2 seconds after you stop.' },
-    balanced: { dpr: 1.5, fx: true, idle: 8000, shadow: 4096, note: 'Full effects while you interact. The scene sleeps 8 seconds after you stop, so an open tab costs almost nothing.' },
-    best: { dpr: 2, fx: true, idle: Infinity, shadow: 4096, note: 'Sharpest picture, and traffic, fans and screens never pause. Uses the most power.' },
+    battery: { dpr: 1, px: 1.6e6, fx: false, idle: 2500, shadow: 2048, note: 'Lowest GPU use: standard resolution, no soft-shadow pass, and the scene sleeps 2 seconds after you stop.' },
+    balanced: { dpr: 1.5, px: 3.0e6, fx: true, idle: 8000, shadow: 4096, note: 'Full effects while you interact. The scene sleeps 8 seconds after you stop, so an open tab costs almost nothing.' },
+    best: { dpr: 2, px: 6.0e6, fx: true, idle: Infinity, shadow: 4096, note: 'Sharpest picture, and traffic, fans and screens never pause. Uses the most power.' },
   };
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, POWER.balanced.dpr));
+  // never shade more pixels than the preset allows, however large or dense the display is
+  const fitDpr = P => Math.max(0.6, Math.min(devicePixelRatio || 1, P.dpr, Math.sqrt(P.px / Math.max(1, innerWidth * innerHeight))));
+  renderer.setPixelRatio(fitDpr(POWER.balanced));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   RectAreaLightUniformsLib.init();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 1, 7000);
+  camera.layers.enable(1);                             // layer 1 = heavy outdoor detail (vehicles, foliage): seen by this camera, not by picking rays or the reflection probe
 
   /* ---------- build the world ---------- */
   const M = makeMaterials();
@@ -185,7 +188,7 @@ async function start() {
     $('#hint').innerHTML = hints[mode]; tip.style.display = 'none'; setHover(null);
     camera.far = mode === 'walk' ? 3200 : 7000; SFX.setSpatial(mode === 'walk'); touch(); soundscape();
     $('#card').hidden = true;
-    site.userData.setDetail(mode === 'society' || mode === 'tower' || onGround());
+    site.userData.setDetail(onGround());
     zoneLight();
     pathG.visible = st.path && mode !== 'walk'; rebuildPath(); applyTime();
     if (gtao) gtao.updateGtaoMaterial({ radius: mode === 'society' ? 2.2 : mode === 'tower' ? 1.2 : 0.34 });
@@ -418,7 +421,7 @@ async function start() {
   addEventListener('blur', () => walk.keys.clear());
 
   /* ---------- walking ---------- */
-  const R_BODY = 0.8;        // feet
+  const R_BODY = 0.65;       // feet: about a shoulder's half-width
   function blocked(wx, wz) {
     if (walk.zone === 'ground') {
       const x = wx / FT, z = wz / FT, B = GR.bounds, R = 0.9;
@@ -468,6 +471,7 @@ async function start() {
     walk.pos.y = eyeY() + walk.lurch + (walk.shake ? Math.sin(performance.now() * 0.05) * walk.shake : 0);
     camera.position.copy(walk.pos); camera.rotation.set(walk.pitch, -walk.yaw, 0, 'YXZ');
     if (walk.zone === 'ground' && Math.hypot(walk.pos.x - shadowAt.x, walk.pos.z - shadowAt.z) > 22) frameShadows();
+    site.userData.eye[0] = walk.pos.x / FT; site.userData.eye[1] = walk.pos.z / FT; if (walk.zone === 'ground') site.userData.cullVehicles();
     const moved = Math.hypot(walk.pos.x - lastX, walk.pos.z - lastZ), turned = Math.abs(walk.yaw - lastYaw) + Math.abs(walk.pitch - lastPitch) > 1e-5;
     if (moved > 1e-4 && moved < 1) {          // a footstep every stride, on whatever floor is underfoot
       stride += moved;
@@ -561,7 +565,7 @@ async function start() {
     const P = POWER[p]; st.power = p; st.fx = P.fx && !!composer;
     document.querySelectorAll('#power [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
     $('#powerNote').textContent = P.note;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, P.dpr));
+    renderer.setPixelRatio(fitDpr(P));
     const sh = sky.sun.shadow; if (sh.mapSize.x !== P.shadow) { sh.mapSize.set(P.shadow, P.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; } sh.needsUpdate = true; }
     resize(); touch();
   }
@@ -678,7 +682,7 @@ async function start() {
 
   /* ---------- resize and loop ---------- */
   function resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), fitDpr(POWER[st.power])));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     kick(3);
@@ -748,10 +752,11 @@ async function start() {
   frame(performance.now());
   // photographic materials and scanned furniture arrive after the first frame and replace the drawn stand-ins
   applyTextures(M, () => { probeDirty = true; IA.dirty = true; kick(30); });
-  site.userData.natureReady.then(() => { scene.traverse(o => { if (o.userData.noAO && !aoHide.includes(o)) aoHide.push(o); }); IA.dirty = true; kick(30); });
+  const adoptHeavy = () => { scene.traverse(o => { if (o.userData.noAO && !aoHide.includes(o)) aoHide.push(o); }); IA.dirty = true; kick(30); };
+  site.userData.natureReady.then(adoptHeavy); site.userData.onVehicles = adoptHeavy;
   dress(flat).then(() => { probeDirty = true; kick(30); }).catch(e => console.warn('models', e));
   await pause();
   $('#loading').classList.add('done'); setTimeout(() => $('#loading')?.remove(), 900);
-  window.__app = { settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
+  window.__app = { blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
 }
 start().catch(e => { console.error(e); const m = document.querySelector('#loadMsg'); if (m) m.textContent = 'The model could not be built: ' + e.message; });
