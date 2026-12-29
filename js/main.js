@@ -769,6 +769,16 @@ async function start() {
       renderer.setRenderTarget(prev);
       for (const l of homeLights) l.visible = lightsLive;
       await Promise.all(jobs);
+      // Then draw two real frames with the home lights counted (they are at zero brightness, so the picture is the same).
+      // The shadow pass and the ambient-shading pass build their own shaders per light state, and the shadow pass reads
+      // the light counts of the frame before it, so it takes two frames for every variant to exist. Paying for them
+      // here means the first lamp or TV you switch on has nothing left to build.
+      for (const l of homeLights) l.visible = true;
+      for (let i = 0; i < 2; i++) {
+        for (const sp of flat.userData.shadowSpots) sp.shadow.needsUpdate = true; sky.sun.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
+        if (st.fx && composer) composer.render(0.016); else renderer.render(scene, camera);
+      }
+      for (const l of homeLights) l.visible = lightsLive; IA.dirty = true;
     } catch (e) { /* only a warm-up */ }
     for (const l of homeLights) l.visible = lightsLive;
     warmBusy = false; kick(2);

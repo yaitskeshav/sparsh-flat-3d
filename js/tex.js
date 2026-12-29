@@ -331,7 +331,7 @@ function adFrame(x, W, H, time) {
 }
 export function makeTV(kind) {
   if (kind === 'ad') {
-    const [c, x] = cv(768, 432), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const [c, x] = cv(768, 432), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;      // re-uploaded every frame: no mip chain to rebuild
     const draw = time => { adFrame(x, 768, 432, time); t.needsUpdate = true; };
     draw(75); LOGO.addEventListener('load', () => draw(75)); return { texture: t, draw };
   }

@@ -18,6 +18,13 @@ export function furnish(flat, M) {
   const shadeMat = (dev, peak = 1.8) => { const m = M.S({ color: '#f3e7d2', emissive: '#ffcf8f', emissiveIntensity: 0, side: THREE.DoubleSide, roughness: 0.9 }); U.light(dev, k => { m.emissiveIntensity = peak * k; }); return m; };
   const toggler = id => () => toggleDev(id);
   const onoff = id => () => DEV[id].on ? 'Click to switch off' : 'Click to switch on';
+  // A switched-on screen is drawn by a separate unlit layer just in front of the dark glass. The glass alone would mirror
+  // the lamp that stands in for the screen's own glow, leaving a white hot-spot in the middle of the picture.
+  const picture = (glass, tex, dev, gain = 1.35) => {
+    const m = new THREE.MeshBasicMaterial({ map: tex, color: 0x000000 }), on = new THREE.Mesh(glass.geometry, m);
+    on.position.copy(glass.position); on.rotation.copy(glass.rotation); on.translateZ(0.004); on.visible = false; on.userData.keep = true; glass.parent.add(on);
+    dev.fx.push(k => { on.visible = k > 0.02; m.color.setScalar(gain * k); });
+  };
   const ftin = v => { const t = Math.round(v * 12); return `${Math.floor(t / 12)}'${t % 12}"`; };
   // click handler that eases something between shut (0) and open (1)
   const opener = (st, apply, obj, dur = 0.55, ev = 'wardrobe') => () => { st.open = !st.open; const k0 = st.k, k1 = st.open ? 1 : 0; tween({ dur, update: tt => { st.k = lerp(k0, k1, tt); apply(st.k); IA.dirty = true; } }); BUS.emit(ev, { obj, open: st.open }); };
@@ -101,7 +108,6 @@ export function furnish(flat, M) {
     x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(0, 0, 512, 10); x.fillStyle = 'rgba(20,20,30,0.75)'; x.font = '600 8px sans-serif'; x.fillText('Finder   File   Edit   View   Go   Window   Help', 16, 8);
     const wall = new THREE.CanvasTexture(cv); wall.colorSpace = THREE.SRGBColorSpace; wall.anisotropy = 4;
     const sm = new THREE.MeshStandardMaterial({ color: '#06070a', roughness: 0.16, metalness: 0.3, envMapIntensity: 0.6, emissive: '#ffffff', emissiveMap: wall, emissiveIntensity: 0 });
-    scr.fx.push(k => { sm.emissiveIntensity = 1.25 * k; sm.color.set(k > 0.02 ? '#000000' : '#06070a'); });
     const screenL = U.point(scr, cx, 4.0, cz - 0.6, 6, 1.6, '#c8b4ff');
 
     // fixed base: two T-feet and the outer stage of each lifting column
@@ -118,13 +124,13 @@ export function furnish(flat, M) {
     box(rise, M.S({ color: '#2b2e33', roughness: 0.95 }), 2.5, 0.012, 0.84, 0.1, 0, -0.34).castShadow = false;                            // felt desk mat
     // 27-inch monitor on a slim stand, screen toward the chair (north)
     const mon = grp(rise, 0.25, 0, 0.36); box(mon, alu, 0.75, 0.03, 0.55, 0, 0, 0.08); cyl(mon, alu, 0.05, 0.05, 0.85, 0, 0.03, 0.14, 12);
-    rbox(mon, blk, 2.02, 1.18, 0.07, 0, 0.55, 0.02, 0.02, 2); const ms = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.1), sm); ms.position.set(0, 1.14, -0.016); ms.rotation.y = PI; mon.add(ms);
+    rbox(mon, blk, 2.02, 1.18, 0.07, 0, 0.55, 0.02, 0.02, 2); const ms = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.1), sm); ms.position.set(0, 1.14, -0.016); ms.rotation.y = PI; mon.add(ms); picture(ms, wall, scr, 1.2);
     cyl(mon, blk, 0.035, 0.035, 1.5, 0, 0, 0, 10).rotation.z = PI / 2; mon.children[mon.children.length - 1].position.set(0, 1.78, -0.06); box(mon, gm, 1.4, 0.012, 0.03, 0, 1.745, -0.07).castShadow = false;   // monitor light bar
     interactive(mon, { name: '27-inch monitor', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
     // laptop on a stand, lid open, angled toward the chair
     const lap = grp(rise, -1.2, 0, 0.3, -0.42); for (const sx of [-1, 1]) { box(lap, alu, 0.05, 0.03, 0.7, sx * 0.38, 0, 0); const leg = box(lap, alu, 0.05, 0.42, 0.04, sx * 0.38, 0, 0.3); leg.rotation.x = -0.25; }
     const deck = grp(lap, 0, 0.36, 0.02); deck.rotation.x = 0.2; rbox(deck, alu, 1.02, 0.045, 0.72, 0, 0, 0, 0.015, 2); box(deck, M.S({ color: '#17181b', roughness: 0.7 }), 0.9, 0.006, 0.36, 0, 0.045, 0.08); box(deck, M.S({ color: '#b9bcc0', roughness: 0.4, metalness: 0.6 }), 0.36, 0.004, 0.22, 0, 0.046, -0.22);
-    const lid = grp(deck, 0, 0.045, 0.36); lid.rotation.x = -0.3; rbox(lid, alu, 1.02, 0.7, 0.025, 0, 0, 0, 0.012, 2); const ls = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6), sm); ls.position.set(0, 0.36, -0.014); ls.rotation.y = PI; lid.add(ls);
+    const lid = grp(deck, 0, 0.045, 0.36); lid.rotation.x = -0.3; rbox(lid, alu, 1.02, 0.7, 0.025, 0, 0, 0, 0.012, 2); const ls = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6), sm); ls.position.set(0, 0.36, -0.014); ls.rotation.y = PI; lid.add(ls); picture(ls, wall, scr, 1.2);
     interactive(lap, { name: 'MacBook on a stand', hint: () => scr.on ? 'On · click to sleep' : 'Click to wake the screens', click: toggler('workstation') });
     // keyboard, mouse, mug, notebook, small plant
     rbox(rise, alu, 0.95, 0.03, 0.36, 0.1, 0.012, -0.42, 0.012, 2); box(rise, M.S({ color: '#f2f2f0', roughness: 0.5 }), 0.86, 0.008, 0.28, 0.1, 0.042, -0.42);
@@ -302,6 +308,25 @@ export function furnish(flat, M) {
     for (const lx of [-0.85, 0, 0.85]) { const bg = grp(g, lx, 8.25, 1.05); bg.userData.keep = true; cyl(bg, M.brass, 0.008, 0.008, 0.5, 0, -0.5, 0, 5); lathe(bg, M.brass, [[0, 0.32], [0.06, 0.3], [0.1, 0.2], [0.14, 0.06], [0.17, 0.02], [0.18, 0], [0, 0]], 0, -0.82, 0, 14); sph(bg, M.brass, 0.03, 0, -0.84, 0, 1, 1, 1, 8);
       interactive(bg, { name: 'Mandir bell', hint: 'Click to ring', noCard: true, click: () => { BUS.emit('chime', { kind: 'bell', obj: bg }); tween({ dur: 1.8, update: t => { bg.rotation.x = Math.sin(t * 22) * 0.35 * (1 - t); } }); } }); }
     interactive(g, { name: 'Mandir', hint: () => lit.on ? 'Lit · click to switch the lights off' : 'Click to switch the lights on', click: toggler('mandir') });
+    { // gates: two walnut jali doors with brass bosses, hinged on the frame; open during pooja, closed otherwise
+      const gc = document.createElement('canvas'); gc.width = 256; gc.height = 1024; const q = gc.getContext('2d');
+      q.clearRect(0, 0, 256, 1024); q.strokeStyle = '#4a3222'; q.lineCap = 'round';
+      q.save(); q.beginPath(); q.rect(20, 20, 216, 984); q.clip(); q.lineWidth = 9;                                  // lattice of crossing diagonals
+      for (let i = -24; i < 24; i++) { q.beginPath(); q.moveTo(i * 54, 0); q.lineTo(i * 54 + 1024, 1024); q.stroke(); q.beginPath(); q.moveTo(i * 54 + 1024, 0); q.lineTo(i * 54, 1024); q.stroke(); }
+      q.restore();
+      q.fillStyle = '#4a3222'; q.fillRect(0, 0, 256, 26); q.fillRect(0, 998, 256, 26); q.fillRect(0, 0, 26, 1024); q.fillRect(230, 0, 26, 1024); q.fillRect(0, 300, 256, 22); q.fillRect(0, 700, 256, 22);      // stiles and rails
+      for (let i = 0; i < 40; i++) { q.fillStyle = `rgba(${90 + (i * 13) % 40},${60 + (i * 7) % 30},40,0.25)`; q.fillRect(0, (i * 67) % 1024, 256, 2); }                                         // grain on the solid parts only
+      q.globalCompositeOperation = 'destination-in'; q.globalCompositeOperation = 'source-over';
+      for (const cy of [162, 510, 860]) { q.fillStyle = '#4a3222'; q.beginPath(); q.arc(128, cy, 62, 0, 6.3); q.fill(); const bg = q.createRadialGradient(118, cy - 10, 4, 128, cy, 50); bg.addColorStop(0, '#f6dc98'); bg.addColorStop(1, '#a87a32'); q.fillStyle = bg; q.beginPath(); q.arc(128, cy, 46, 0, 6.3); q.fill();
+        q.strokeStyle = '#7a5520'; q.lineWidth = 3; for (let k = 0; k < 8; k++) { q.beginPath(); q.ellipse(128 + Math.cos(k * 0.785) * 20, cy + Math.sin(k * 0.785) * 20, 16, 7, k * 0.785, 0, 6.3); q.stroke(); } q.strokeStyle = '#4a3222'; }
+      const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8;
+      const gmat = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, envMapIntensity: 0.3 });
+      const gates = grp(g), st = { open: true, k: 1 }, leaves = [], GW = 1.27, GH = 4.56, GY = 2.74;
+      for (const sx of [-1, 1]) { const piv = grp(gates, sx * GW, GY, 1.03); piv.userData.keep = true; const lf = new THREE.Mesh(new THREE.PlaneGeometry(GW - 0.02, GH), gmat); lf.position.set(-sx * GW / 2, GH / 2, 0); lf.castShadow = true; piv.add(lf);
+        cyl(piv, M.brass, 0.03, 0.03, 0.05, -sx * (GW - 0.12), GH * 0.48, 0.03, 10).rotation.x = PI / 2; leaves.push([piv, sx]); }
+      const swing = k => { for (const [piv, sx] of leaves) piv.rotation.y = sx * 1.62 * k; }; swing(1);
+      interactive(gates, { name: 'Mandir gates', hint: () => st.open ? 'Open · click to close the gates' : 'Closed · click to open the gates', click: opener(st, swing, gates, 1.1) });
+    }
     // pooja drawers in the base
     const pooja = (c, w, d) => { for (let i = 0; i < 5; i++) rbox(c, [M.cushTerra, M.cushMustard, M.paper][i % 3], 0.5, 0.07, 0.16, -0.2 * w, i * 0.075, 0.2, 0.02, 1); cyl(c, M.brass, 0.14, 0.1, 0.12, 0.25 * w, 0, 0.25, 14); cyl(c, M.brass, 0.1, 0.1, 0.3, 0.25 * w, 0, -0.3, 12); for (let i = 0; i < 6; i++) cyl(c, M.oak, 0.02, 0.02, 0.5, -0.3 * w + i * 0.06, 0.02, -0.3, 5).rotation.x = PI / 2; };
     for (const [sx, nm] of [[-1, 'incense and matchbox'], [1, 'diyas, wicks and cloth']]) { mkDrawer(X0 + 1.3, 1.44, ZC - sx * 0.655, PI / 2, 1.2, 1.08, 1.1, `Mandir drawer · ${nm}`, pooja, lacq, { travel: 0.95 }); mkDrawer(X0 + 1.3, 0.33, ZC - sx * 0.655, PI / 2, 1.2, 1.08, 1.1, `Mandir drawer · ${sx < 0 ? 'pooja books' : 'spare thalis'}`, pooja, lacq, { travel: 0.95 }); }
@@ -518,7 +543,7 @@ export function furnish(flat, M) {
     const back = device('tv.back', 'TV backlight', 'living'), bm = U.glow(back, '#ffb873', 4);
     for (const [w, hh, x, y] of [[0.05, 7.4, 13.46, 0.95], [0.05, 7.4, 20.54, 0.95], [7.1, 0.05, 17.0, 8.37], [8.1, 0.03, 16.4, 1.06]]) { const bl = box(flat, bm, w, hh, 0.04, x, y, y < 1.1 ? 5.6 : 4.5); bl.castShadow = false; }   // halo round the stone, glow under the console
     U.point(back, 16.75, 4.6, 5.0, 5, 3, '#ffb873'); U.point(back, 16.4, 0.7, 5.5, 3, 2.4, '#ffb873');
-    d.fx.push(k => { scrM.emissiveIntensity = 1.5 * k; scrM.color.set(k > 0.02 ? '#000000' : '#07080a'); });
+    picture(scr, tv.texture, d);
     ANIM.push((dt, t) => { if (!d.on) return false; tv.draw(t * 10); tvLight.intensity = 3 * d.k * (0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.37)); return true; });
     interactive(tg, { name: '65-inch television', hint: () => d.on ? 'Playing the KeshavBits advert · click to switch off' : 'Click to switch on', click: toggler('tv') });
   }
@@ -873,7 +898,7 @@ export function furnish(flat, M) {
     const sm = new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.14, metalness: 0.3, emissive: '#ffffff', emissiveMap: tv.texture, emissiveIntensity: 0 });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.18, 1.8), sm); scr.position.set(0, 0.96, 0.095); tg.add(scr);
     const tl = U.point(d, 37.4, 4.4, 8.2, 9, 4, '#a9c4ff');
-    d.fx.push(k => { sm.emissiveIntensity = 1.5 * k; sm.color.set(k > 0.02 ? '#000000' : '#07080a'); });
+    picture(scr, tv.texture, d);
     ANIM.push((dt, t) => { if (!d.on) return false; tv.draw(t * 10 + 40); tl.intensity = 2 * d.k * (0.8 + 0.2 * Math.sin(t * 1.1)); return true; });
     interactive(tg, { name: '43-inch television', hint: onoff('tv2'), click: toggler('tv2') });
   }
