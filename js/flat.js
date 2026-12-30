@@ -397,7 +397,7 @@ export function buildFlat(M) {
     const g = grp(flat), lg = grp(flat);
     for (const z of [-5.9, 0.35]) {                       // two lifts, steel doors facing west
       if (z < 0) { box(lg, M.steel, 0.06, 7, 1.65, 7.13, 0, z - 0.84); box(lg, M.steel, 0.06, 7, 1.65, 7.13, 0, z + 0.84); }
-      box(lg, M.black, 0.08, 7.3, 0.2, 7.12, 0, z - 1.8); box(lg, M.black, 0.08, 7.3, 0.2, 7.12, 0, z + 1.8); box(lg, M.black, 0.08, 0.3, 3.8, 7.12, 7, z);
+      box(lg, M.black, 0.1, 7.34, 0.2, 7.1, 0, z - 1.86); box(lg, M.black, 0.1, 7.34, 0.2, 7.1, 0, z + 1.86); box(lg, M.black, 0.1, 0.3, 3.92, 7.1, 7.04, z);
       if (z < 0) { const ind = box(lg, glow(DEV.lobby, '#ff8a3c', 3), 0.04, 0.22, 0.6, 7.1, 7.55, z); ind.castShadow = false; ind.userData.keep = true; }
     }
     box(lg, M.steel, 0.05, 0.7, 0.35, 7.12, 3.6, -2.8);

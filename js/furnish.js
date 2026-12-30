@@ -345,7 +345,7 @@ export function furnish(flat, M) {
     bake(g); I(g, name, 'Towels below, napkins above');
     const strip = box(g, gm, w - 0.1, 0.02, 0.04, 0, -0.03, d - 0.08); strip.castShadow = false; strip.userData.keep = true;                                             // light washing down the wall
     const n = w > 1.5 ? 2 : 1;
-    for (let i = 0; i < n; i++) { const dw = w / n, [dx, dz] = at(-w / 2 + dw * (i + 0.5), d); mkDoor(dx, y, dz, ry, dw, h, Wm, `${name} · door${n > 1 ? ' ' + (i + 1) : ''}`, { hinge: n > 1 && i ? 'r' : 'l', t: 0.05, deco: (piv, cx) => { box(piv, M.brass, 0.03, 0.34, 0.03, cx + (n > 1 && i ? -1 : 1) * (dw / 2 - 0.1), h * 0.3, 0.015); } }); }
+    for (let i = 0; i < n; i++) { const dw = w / n, [dx, dz] = at(-w / 2 + dw * (i + 0.5), d); mkDoor(dx, y - 0.012, dz, ry, dw + 0.024, h + 0.024, Wm, `${name} · door${n > 1 ? ' ' + (i + 1) : ''}`, { hinge: n > 1 && i ? 'r' : 'l', t: 0.05, deco: (piv, cx) => { box(piv, M.brass, 0.03, 0.34, 0.03, cx + (n > 1 && i ? -1 : 1) * (dw / 2 - 0.1), h * 0.3, 0.015); } }); }
   }
   function bathShelf(x, y, z, ry, dev, name = 'Toiletries shelf') {
     const g = grp(flat, x, y, z, ry), w = 1.15, h = 0.98, d = 0.36, gm = U.glow(dev, '#fff0d8', 4);
@@ -530,7 +530,7 @@ export function furnish(flat, M) {
     books(g, 13.0, 1.16, zw + 0.75, 4, 0.2); rbox(g, M.blackMatte, 0.55, 0.62, 0.5, 14.0, 1.16, zw + 0.7, 0.06, 2); cyl(g, M.S({ color: '#3a3d42', roughness: 0.6 }), 0.18, 0.18, 0.02, 14.0, 1.4, zw + 0.96, 20).rotation.x = PI / 2;
     const vg = grp(g, 13.0, 2.09, zw + 0.8); vase(vg, 0, 0, 0, M.potTerra, 1.15);
     lathe(g, M.ceramic, [[0, 0], [0.22, 0], [0.34, 0.2], [0.3, 0.5], [0.14, 0.72], [0.1, 0.95], [0.16, 1.0], [0, 1.0]], 13.75, 2.09, zw + 0.7, 20);
-    books(g, 19.55, 2.09, zw + 0.75, 3, 0.3); sph(g, M.brass, 0.17, 19.55, 2.45, zw + 0.75, 1, 1, 1, 14); cyl(g, M.ceramic, 0.36, 0.22, 0.2, 18.5, 2.09, zw + 0.8, 22);
+    books(g, 19.55, 2.09, zw + 0.75, 3, 0.3); sph(g, M.brass, 0.17, 19.55, 2.45, zw + 0.75, 1, 1, 1, 14); cyl(g, M.ceramic, 0.34, 0.2, 0.23, 18.98, 2.09, zw + 0.86, 22);      // clear of the soundbar: sharing its top plane made the two surfaces fight
     bake(g); I(g, 'TV wall and console', 'Fluted oak, a dark stone screen wall with brass inlay and a light halo, and a floating console');
     collider(12.25, 4.44, 20.55, 5.95);
 
@@ -544,7 +544,7 @@ export function furnish(flat, M) {
     for (const [w, hh, x, y] of [[0.05, 7.4, 13.46, 0.95], [0.05, 7.4, 20.54, 0.95], [7.1, 0.05, 17.0, 8.37], [8.1, 0.03, 16.4, 1.06]]) { const bl = box(flat, bm, w, hh, 0.04, x, y, y < 1.1 ? 5.6 : 4.5); bl.castShadow = false; }   // halo round the stone, glow under the console
     U.point(back, 16.75, 4.6, 5.0, 5, 3, '#ffb873'); U.point(back, 16.4, 0.7, 5.5, 3, 2.4, '#ffb873');
     picture(scr, tv.texture, d);
-    ANIM.push((dt, t) => { if (!d.on) return false; tv.draw(t * 10); tvLight.intensity = 3 * d.k * (0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.37)); return true; });
+    ANIM.push((dt, t) => { if (!d.on) return false; tv.draw((t + (d.tOff || 0)) * 10); tvLight.intensity = 3 * d.k * (0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.37)); return true; });
     interactive(tg, { name: '65-inch television', hint: () => d.on ? 'Playing the KeshavBits advert · click to switch off' : 'Click to switch on', click: toggler('tv') });
   }
   // an L-shaped sofa in the south-west corner, its back close to the balcony slider; the east end of the slider opens, and a 3 ft 5 in walkway leads to it
@@ -806,7 +806,7 @@ export function furnish(flat, M) {
     const g = grp(flat, 28.3, 0, 5.9);
     box(g, M.steel, 2.25, 5.9, 0.1, 0, 0.08, -1.02); for (const sx of [-1, 1]) box(g, M.steel, 0.1, 5.9, 1.9, sx * 1.075, 0.08, -0.12);
     box(g, M.steel, 2.25, 0.12, 1.9, 0, 5.86, -0.12); box(g, M.steel, 2.25, 0.2, 1.9, 0, 0.08, -0.12);
-    const liner = M.whiteLam.clone(); liner.side = THREE.BackSide; const lb = box(g, liner, 2.04, 5.56, 1.76, 0, 0.29, -0.09); lb.castShadow = false; lb.userData.keep = true;
+    const liner = M.whiteLam.clone(); liner.side = THREE.BackSide; const lb = box(g, liner, 1.98, 5.5, 1.7, 0, 0.32, -0.08);        // clear of the steel shell on every side lb.castShadow = false; lb.userData.keep = true;
     const d = device('fridge', 'Refrigerator', 'kitchen', 'fridge'), im = U.glow(d, '#eaf4ff', 3.5);
     for (const y of [1.6, 2.6, 4.3, 5.1]) box(g, M.glassCab, 1.95, 0.04, 1.4, 0, y, -0.1).castShadow = false;
     const il = box(g, im, 1.6, 0.05, 0.3, 0, 5.72, 0.3); il.castShadow = false;
@@ -816,8 +816,8 @@ export function furnish(flat, M) {
     bake(g);
     const doors = [];
     for (const [sx, y0, hh] of [[-1, 2.35, 3.6], [1, 2.35, 3.6]]) {
-      const piv = grp(g, sx * 1.12, y0, 0.84); piv.userData.keep = true;
-      rbox(piv, M.steel, 1.1, hh, 0.16, -sx * 0.55, 0, 0.08, 0.04, 1); box(piv, M.black, 0.05, 2.0, 0.08, -sx * 1.0, 0.7, 0.2);
+      const piv = grp(g, sx * 1.14, y0, 0.84); piv.userData.keep = true;
+      rbox(piv, M.steel, 1.125, hh, 0.16, -sx * 0.5625, 0, 0.08, 0.04, 1); box(piv, M.black, 0.05, 2.0, 0.08, -sx * 1.0, 0.7, 0.2);
       doors.push([piv, sx]);
     }
     const fz = grp(g, 0, 0.3, 0.84); fz.userData.keep = true; rbox(fz, M.steel, 2.22, 1.98, 0.16, 0, 0, 0.08, 0.04, 1); box(fz, M.black, 1.5, 0.05, 0.08, 0, 1.7, 0.2);
@@ -912,7 +912,7 @@ export function furnish(flat, M) {
     const arc = new THREE.Mesh(new THREE.CircleGeometry(3.5, 40, 0, PI), am); arc.position.y = 4.6; const leg = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 4.26), am); leg.position.y = 2.47; g.add(arc, leg); arc.receiveShadow = leg.receiveShadow = true;
     bake(g); I(g, 'Painted arch'); }
   frame(35.4, 7.2, 0.41, 0, 1.6, 2.1, M.art[4], 'Botanical print', M.oak); frame(37.8, 7.2, 0.41, 0, 1.6, 2.1, M.art[2], 'Abstract print', M.oak);
-  plant(31.55, 5.9, 'snake', 0.75, M.potTerra);
+  plant(30.72, 5.9, 'snake', 0.68, M.potTerra);        // against the wall between the two doors, clear of the way to the washroom
 
   /* =====================================================================
      BEDROOM 3 (west): study and guest room

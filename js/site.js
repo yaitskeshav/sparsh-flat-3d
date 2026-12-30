@@ -2,7 +2,7 @@
 // Coordinates in FEET measured off the prospectus layout plan (north is up on that sheet):
 //   x east, z south, origin at the plot's north-west corner. The group is scaled to metres.
 import * as THREE from 'three';
-import { FT, Batch, box, cyl, sph, lathe, grp, bake, rng, lerp } from './core.js';
+import { FT, Batch, box, rbox, cyl, sph, lathe, grp, bake, rng, lerp } from './core.js';
 import { signTexture } from './tex.js';
 import { SURROUND, buildNeighbourhood, buildFlyover } from './surround.js';
 import { SURVEY, P } from './survey.js';
@@ -119,7 +119,7 @@ export function buildSite(M) {
       gb.box(M.extGrey, 2, 7.54, 0, GF_H - 0.5, -27.2, -10.7);
       gb.box(M.extGrey, -22.1, -7.54, 0, GF_H - 0.5, -6.95, 6.95);
     } else gb.box(M.extGrey, 2, 42.4, 0, GF_H - 0.5, -27.2, 27.2);
-    gb.box(M.slabGrey, -44.4, 44.4, GF_H - 1.0, GF_H - 0.55, -29.85, 29.85);      // soffit sits clear below the first-floor slab: two faces in one plane flicker
+    gb.box(M.slabGrey, -44.4, 44.4, GF_H - 1.32, GF_H - 0.7, -29.85, 29.85);      // soffit sits clear below the first-floor slab: two faces in one plane flicker
     gb.box(M.paver, 42.4, 46.6, 0, 1.2, -29, 29);
     for (const x of [-42, -30, -18, -6]) for (const z of [-27.5, -14, 0, 14, 27.5]) { if (key === 'C' && x === -6 && z > -5) continue; gb.box(M.ext, x - 0.8, x + 0.8, 0, GF_H - 0.5, z - 0.8, z + 0.8); }
     if (key !== 'C') gb.box(M.extGrey, -22, 2, 0, GF_H - 0.5, -8, 8);
@@ -206,10 +206,10 @@ export function buildSite(M) {
   const FLY = SURVEY.flyover, worksHalf = FLY.rowOffset + FLY.capW / 2 + 6;
   {
     const b = new Batch(FT), fp = { py: M.footpath, all: M.footpath }, road = { py: M.asphalt, all: null };
-    b.box({ py: M.earth, all: null }, -4600, 4600, -1, -0.05, -4600, 4600);
+    b.box({ py: M.earth, all: null }, -42000, 42000, -1, -0.05, -42000, 42000);        // far past the haze, so the land has no visible edge from the air
     b.box({ py: M.paver, all: M.footpath }, 0, 135.3, -0.5, 0.25, 0, 300);
-    b.box(road, 135.3, 282.9, -0.5, 0.06, -4200, 4200);                        // main road, 45 m right of way, bears 351 degrees
-    b.box(road, -4200, 135.3, -0.5, 0.04, 300, 378.7);                         // Flower Garden Road, 24 m: ends here in a T-junction
+    b.box(road, 135.3, 282.9, -0.5, 0.06, -20000, 20000);                        // main road, 45 m right of way, bears 351 degrees
+    b.box(road, -20000, 135.3, -0.5, 0.04, 300, 378.7);                         // Flower Garden Road, 24 m: ends here in a T-junction
     b.box({ py: M.grass, all: M.footpath }, -4200, 92, 0, 0.8, 336.6, 341.8); b.box(M.treeC, -4200, 90, 0.8, 3.4, 337.4, 341);   // its hedged median
     b.box(fp, 282.9, 294, 0, 0.5, -4200, 4200); b.box(fp, -4200, 124, 0, 0.5, 378.7, 388); b.box(fp, 124, 135.3, 0, 0.5, 378.7, 4200);
     b.box(fp, 124, 135.3, 0, 0.5, -4200, -27); b.box(fp, -4200, 0, 0, 0.5, 290, 300);
@@ -229,7 +229,7 @@ export function buildSite(M) {
     for (const z0 of [18, 228]) { b.box({ py: M.asphalt, all: M.concrete }, 6, 17, 0.25, 0.3, z0, z0 + 58); b.box(M.concrete, 5.4, 6, 0, 3.2, z0, z0 + 58); b.box(M.concrete, 17, 17.6, 0, 3.2, z0, z0 + 58); }
     // farmland east of the main road (crop and ploughed plots), the lake and the flower garden to the west
     const crop = new THREE.MeshStandardMaterial({ color: '#6f9148', roughness: 1 }), plough = new THREE.MeshStandardMaterial({ color: '#8c7455', roughness: 1 });
-    for (const [q, k] of SURVEY.fields) { b.box({ py: k ? plough : crop, all: null }, q[0], q[2], 0, 0.02 + (k ? 0 : 1.2), q[1], q[3]); if (!k) b.box({ all: crop, py: null, ny: null }, q[0], q[2], 0, 1.22, q[1], q[3]); }
+    for (const [q, k] of SURVEY.fields) { b.box({ py: k ? plough : crop, all: null }, q[0], q[2], 0, 0.45 + (k ? 0 : 0.77), q[1], q[3]); if (!k) b.box({ all: crop, py: null, ny: null }, q[0], q[2], 0, 1.22, q[1], q[3]); }
     const lk = SURVEY.lake, gd = SURVEY.garden, water = new THREE.MeshStandardMaterial({ color: '#3c6c80', roughness: 0.12, metalness: 0.3 });
     b.box({ py: water, all: null }, lk[0], lk[2], 0, 0.05, lk[1], lk[3]); b.box({ py: M.grass, all: null }, lk[0] - 60, lk[2] + 60, 0, 0.02, lk[1] - 60, lk[3] + 60);
     b.box({ py: M.grass, all: null }, gd[0], gd[2], 0, 0.04, gd[1], gd[3]);
@@ -284,6 +284,28 @@ export function buildSite(M) {
     b.build(g);
     const bar = cyl(g, M.playRed, 0.14, 0.14, 8.6, 0, 0, 0, 6); bar.rotation.z = PI / 2; bar.position.set(11, 9.1, 125);
     for (const x of [9, 13]) { for (const dx of [-0.6, 0.6]) cyl(g, M.steel, 0.03, 0.03, 6, x + dx, 3, 125, 4); box(g, M.playBlue, 1.5, 0.12, 0.7, x, 2.95, 125); }
+    { // play equipment: A-frame legs for the swings, a slide with a ladder, a see-saw and two spring riders
+      const strut = (mat, r, a, c) => { const A = new THREE.Vector3(...a), C = new THREE.Vector3(...c), d = C.clone().sub(A), m = cyl(g, mat, r, r, d.length(), 0, 0, 0, 8); m.position.copy(A).add(C).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m; };
+      for (const x of [6.8, 15.2]) for (const dz of [-2.6, 2.6]) strut(M.playRed, 0.13, [x, 0.97, 125 + dz], [x, 9.1, 125]);
+      // slide: a deck on four posts, ladder on the west, chute running east
+      const sx = 22.4, sz = 124.6, top = 5.2;
+      for (const [dx, dz] of [[-1.3, -1.2], [1.3, -1.2], [-1.3, 1.2], [1.3, 1.2]]) cyl(g, M.playBlue, 0.12, 0.12, top + 2.6, sx + dx, 0.97, sz + dz, 8);
+      box(g, M.playYellow, 2.8, 0.14, 2.6, sx, top, sz);
+      for (const dz of [-1.2, 1.2]) { box(g, M.playRed, 2.6, 0.1, 0.1, sx, top + 2.4, sz + dz); box(g, M.playRed, 2.6, 0.1, 0.1, sx, top + 1.3, sz + dz); }
+      for (const [dx, dz, ry] of [[-0.75, 0, 0.32], [0.75, 0, -0.32]]) { const r = box(g, M.playRed, 1.9, 0.12, 2.9, sx + dx, top + 2.9, sz); r.rotation.z = ry; }
+      for (const dz of [-0.75, 0.75]) strut(M.steel, 0.06, [sx - 3.3, 0.97, sz + dz], [sx - 1.4, top + 0.1, sz + dz]);
+      for (let i = 1; i < 6; i++) { const k = i / 6.4; box(g, M.steel, 0.1, 0.07, 1.5, sx - 3.3 + 1.9 * k, 0.97 + (top - 0.87) * k, sz); }
+      const run = 7.4, drop = top - 1.5, len = Math.hypot(run, drop), ang = Math.atan2(drop, run);
+      const chute = box(g, M.playYellow, len, 0.1, 1.7, 0, 0, 0); chute.position.set(sx + 1.4 + run / 2, 1.55 + drop / 2, sz); chute.rotation.z = -ang;
+      for (const dz of [-0.88, 0.88]) { const lip = box(g, M.playRed, len, 0.42, 0.1, 0, 0, 0); lip.position.set(sx + 1.4 + run / 2, 1.8 + drop / 2, sz + dz); lip.rotation.z = -ang; }
+      box(g, M.playYellow, 1.6, 0.1, 1.7, sx + 1.4 + run + 0.75, 1.47, sz); for (const dz of [-0.7, 0.7]) cyl(g, M.playBlue, 0.08, 0.08, 0.55, sx + 1.4 + run + 1.2, 0.97, sz + dz, 6);
+      // see-saw
+      const wx = 25.5, wz = 127.6; cyl(g, M.playBlue, 0.22, 0.3, 1.5, wx, 0.97, wz, 10);
+      const beam = box(g, M.playRed, 9.4, 0.16, 0.6, 0, 0, 0); beam.position.set(wx, 2.6, wz); beam.rotation.z = 0.15;
+      for (const s of [-1, 1]) { const st = box(g, M.playYellow, 1.2, 0.1, 0.9, 0, 0, 0); st.position.set(wx + s * 4.0, 2.72 + s * 0.6, wz); st.rotation.z = 0.15; cyl(g, M.steel, 0.04, 0.04, 0.7, wx + s * 3.3, 2.75 + s * 0.5, wz, 6); }
+      // spring riders
+      for (const [x, z, m] of [[21.6, 122.0, M.playRed], [24.6, 122.0, M.playBlue]]) { cyl(g, M.steel, 0.16, 0.2, 1.1, x, 0.97, z, 8); rbox(g, m, 2.0, 0.9, 0.7, x, 2.05, z, 0.25, 2); sph(g, m, 0.42, x + 0.95, 2.9, z); cyl(g, M.steel, 0.04, 0.04, 1.0, 0, 0, 0, 6).position.set(x + 0.3, 3.1, z); }
+    }
     const cm = new THREE.MeshBasicMaterial({ map: signTexture('CLUB HOUSE', { h: 190 }), transparent: true });
     const cs = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.2), cm); cs.position.set(30.75, 25.6, 184); cs.rotation.y = PI / 2; g.add(cs); glow.push(cm);
     bake(g);
@@ -402,6 +424,7 @@ export function buildSite(M) {
     // k: 0 by day, 1 at night
     // close views (on foot, or the society and tower overviews) get the real traffic models; from inside the flat the light stand-ins do
     // on foot the real vehicle models are shown; every other view uses the light stand-ins, which look the same from a distance
+    loadVehicles: () => realVehicles(),                     // resolves once the real vehicle models are in the scene
     setDetail(on) {
       detail = on; if (on) realVehicles();
       const real = on && !!parkedReal;

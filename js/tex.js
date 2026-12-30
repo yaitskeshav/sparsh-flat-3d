@@ -485,6 +485,24 @@ export function makeMaterials() {
   M.paver = S({ map: T(paverCanvas(63), 2.4), roughness: 0.9 }, false);
   M.grass = S({ map: T(grassCanvas(65), 5), roughness: 1 }, false);
   M.earth = S({ map: T(speckleCanvas('#a39474', ['#8d7f62', '#b9aa88', '#7c7458'], 67, 9000), 12), roughness: 1 }, false);
+  { // open land is never one colour: tint it with broad patches of scrub, dry grass and bare soil (one tile is about 1.4 km)
+    const [mc, mx] = cv(1024, 1024), q = rng(91), cols = ['#5f8a4a', '#86a85c', '#b39f7c', '#7a6b52', '#c8b88f', '#567a45', '#a39b6c', '#6f7f52', '#93a865', '#bfae86'];
+    mx.fillStyle = '#979079'; mx.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 420; i++) {
+      const px = q() * 1024, py = q() * 1024, rr = 26 + q() * q() * 190, col = cols[(q() * cols.length) | 0], g = mx.createRadialGradient(px, py, 0, px, py, rr);
+      g.addColorStop(0, col); g.addColorStop(0.6, col + 'aa'); g.addColorStop(1, col + '00'); mx.globalAlpha = 0.45 + q() * 0.5; mx.fillStyle = g;
+      for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) { mx.setTransform(1, 0, 0, 1, ox, oy); mx.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
+    }
+    mx.setTransform(1, 0, 0, 1, 0, 0); mx.globalAlpha = 0.16; mx.strokeStyle = '#5f5a48'; mx.lineWidth = 1.2;
+    for (let i = 0; i < 70; i++) { const px = q() * 1024, py = q() * 1024, w = 30 + q() * 120, h = 30 + q() * 120; mx.strokeRect(px, py, w, h); }      // field boundaries and tracks
+    mx.globalAlpha = 1;
+    const macro = new THREE.CanvasTexture(mc); macro.wrapS = macro.wrapT = THREE.RepeatWrapping; macro.colorSpace = THREE.SRGBColorSpace; macro.anisotropy = 8;
+    M.earth.onBeforeCompile = sh => {
+      sh.uniforms.uMacro = { value: macro };
+      sh.vertexShader = 'varying vec2 vEarthW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vEarthW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = 'uniform sampler2D uMacro; varying vec2 vEarthW;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(uMacro, vEarthW / 1400.0).rgb * 3.3;');
+    };
+  }
   M.footpath = S({ color: '#b3b1ab', roughness: 0.9 }, false);
   M.roadLine = S({ color: '#e8e6df', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }, false);
   M.roadLineY = S({ color: '#e3b53c', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }, false);

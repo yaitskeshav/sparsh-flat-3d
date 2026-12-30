@@ -119,8 +119,12 @@ export function liftSystem(cabins, host) {
   const label = l => (l === 'G' ? 'G' : '11'), idx = l => (l === 'G' ? 0 : 11);
   function slide(lvl, to, done) {
     const c = cab(lvl), from = c.k; if (Math.abs(from - to) < 0.01) { if (done) done(); return; }
+    // already sliding this door the same way: keep that motion going (restarting it every tick stalls it) and just queue the callback
+    if (st.busy && st.busyLvl === lvl && st.busyTo === to) { if (done) { const prev = st.cb; st.cb = () => { if (prev) prev(); done(); }; } return; }
     cancelTween(st.tw); host.sfx.one(to > from ? 'slideOpen' : 'slideClose');
-    st.tw = tween({ dur: 1.25 * Math.abs(to - from), update: t => { c.setDoors(lerp(from, to, t)); host.relight(); }, done: () => { if (to > 0.5) st.openedAt = performance.now(); if (done) done(); } });
+    st.busy = true; st.busyLvl = lvl; st.busyTo = to; st.cb = done || null;
+    if (to > 0.5) st.openedAt = performance.now();   // the hold-open time counts from the moment the doors start to part
+    st.tw = tween({ dur: 1.25 * Math.abs(to - from), update: t => { c.setDoors(lerp(from, to, t)); host.relight(); }, done: () => { st.busy = false; if (to > 0.5) st.openedAt = performance.now(); const cb = st.cb; st.cb = null; if (cb) cb(); } });
   }
   function open() { if (!st.moving) slide(st.car, 1); }
   function close(done) {

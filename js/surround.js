@@ -52,27 +52,66 @@ export function buildNeighbourhood(site, M) {
   const dummy = new THREE.Object3D(), col = new THREE.Color(), geo = sideBox(), plain = new THREE.BoxGeometry(1, 1, 1); plain.translate(0, 0.5, 0);
   // named and surveyed buildings first, then fill the mapped built-up areas at their typical heights
   const list = SURVEY.buildings.map(b => ({ ...b }));
-  for (const a of SURVEY.fill) {
+  const hits = (x, z, w, d, pad, set) => set.some(b => Math.abs(b.x - x) < (b.w + w) / 2 + pad && Math.abs(b.z - z) < (b.d + d) / 2 + pad);
+  const inRect = (q, x, z) => x > q[0] && x < q[2] && z > q[1] && z < q[3];
+  const open = [SURVEY.garden, ...SURVEY.fields.map(f => f[0])];                         // land that stays unbuilt
+  // 1. scattered clusters of taller blocks
+  for (const a of SURVEY.fill.filter(f => f.size[0] >= 40)) {
     for (let i = 0; i < a.n; i++) {
       const w = a.size[0] + r() * (a.size[1] - a.size[0]), d = a.size[0] + r() * (a.size[1] - a.size[0]);
       const x = lerp(a.rect[0], a.rect[2], r()), z = lerp(a.rect[1], a.rect[3], r());
       if (SURVEY.blocked(x, z, Math.max(w, d) / 2 + 6)) continue;
-      if (list.some(b => Math.abs(b.x - x) < (b.w + w) / 2 + 7 && Math.abs(b.z - z) < (b.d + d) / 2 + 7)) continue;
+      if (hits(x, z, w, d, 14, list)) continue;
       list.push({ x, z, w, d, floors: Math.round(lerp(a.floors[0], a.floors[1], r() * r())), color: a.colors[(r() * a.colors.length) | 0], rot: a.rot || 0 });
     }
   }
+  // 2. low-rise areas: streets on a grid, each block two back-to-back terraces of row houses (how these societies are built)
+  const solid = list.slice(), lanes = [], blocks = [], LANE = 20;
+  for (const a of SURVEY.fill.filter(f => f.size[0] < 40)) {
+    const [x0, z0, x1, z1] = a.rect, alongX = r() < 0.5, depth = lerp(a.size[0], a.size[1], 0.55) + 4, bd = depth * 2 + 5;
+    const U0 = alongX ? x0 : z0, U1 = alongX ? x1 : z1, W0 = alongX ? z0 : x0, W1 = alongX ? z1 : x1;
+    for (let w = W0 + 6; w + bd < W1; w += bd + LANE) {
+      for (let u = U0 + 6; u + 60 < U1;) {
+        const len = Math.min(U1 - u, 170 + Math.round(r() * 5) * 33), cu = u + len / 2, cw = w + bd / 2;
+        const bx = alongX ? cu : cw, bz = alongX ? cw : cu, bw = alongX ? len : bd, bdz = alongX ? bd : len;
+        u += len + LANE;
+        let ok = true; for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const px = bx + fx * (bw + LANE), pz = bz + fz * (bdz + LANE); if (SURVEY.blocked(px, pz, 14) || open.some(q => inRect(q, px, pz))) ok = false; }
+        if (!ok || hits(bx, bz, bw, bdz, 4, solid) || r() < 0.06) continue;
+        lanes.push([bx, bz, bw + LANE, bdz + LANE]); blocks.push([bx, bz, bw, bdz]);
+        for (const row of [0, 1]) {
+          for (let h = 3; h + 40 < len;) {
+            const bays = 3 + Math.floor(r() * 6), tl = Math.min(bays * 11, len - h - 3); if (tl < 30) break;
+            const gap = r() < 0.16;                         // an empty plot now and then
+            if (!gap) {
+              const tu = u - LANE - len + h + tl / 2, tw = w + (row ? depth + 5 + depth / 2 - 1 : depth / 2 + 1), td = depth - 3 - r() * 4;
+              list.push({ x: alongX ? tu : tw, z: alongX ? tw : tu, w: alongX ? tl : td, d: alongX ? td : tl, floors: Math.round(lerp(a.floors[0], a.floors[1], r())), color: a.colors[(r() * a.colors.length) | 0], bays: Math.round(tl / 11) });
+            }
+            h += tl + (r() < 0.3 ? 6 + r() * 10 : 0.8);
+          }
+        }
+      }
+    }
+  }
+  // street surface under each block, and the block's own ground a little above it
+  {
+    const lm = new THREE.MeshStandardMaterial({ color: '#56524c', roughness: 0.95 }), bm = new THREE.MeshStandardMaterial({ color: '#b3a78f', roughness: 1 });
+    const li = new THREE.InstancedMesh(plain, lm, lanes.length), bi = new THREE.InstancedMesh(plain, bm, blocks.length);
+    lanes.forEach((q, i) => { dummy.position.set(q[0], -0.5, q[1]); dummy.rotation.set(0, 0, 0); dummy.scale.set(q[2], 0.9, q[3]); dummy.updateMatrix(); li.setMatrixAt(i, dummy.matrix); });
+    blocks.forEach((q, i) => { dummy.position.set(q[0], -0.5, q[1]); dummy.rotation.set(0, 0, 0); dummy.scale.set(q[2], 1.5, q[3]); dummy.updateMatrix(); bi.setMatrixAt(i, dummy.matrix); bi.setColorAt(i, col.setHSL(0.1, 0.16, 0.6 + r() * 0.1)); });
+    li.receiveShadow = bi.receiveShadow = true; li.userData.noPick = bi.userData.noPick = true; site.add(li, bi);
+  }
   // group by storey count so each group's texture repeats once per floor
   const groups = new Map();
-  for (const b of list) { const k = Math.max(1, Math.min(16, b.floors)); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); }
+  for (const b of list) { const k = Math.max(1, Math.min(16, b.floors)) + (b.bays ? b.bays / 100 : 0); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); }
   const day = facade(5, false), night = facade(5, true), mats = [];
   const roofs = [], tanks = [];
-  for (const [floors, bs] of groups) {
-    const map = day.clone(), em = night.clone();
+  for (const [key, bs] of groups) {
+    const floors = Math.floor(key), map = day.clone(), em = night.clone();
     const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.92 });
     mat.userData.floors = floors; mats.push(mat);
     // bays: one per ~11 ft of frontage; the same repeat serves all buildings in the group, close enough at this distance
     const avg = bs.reduce((s, b) => s + (b.w + b.d) / 2, 0) / bs.length;
-    for (const t of [map, em]) { t.repeat.set(Math.max(2, Math.round(avg / 11)), floors); t.needsUpdate = true; }
+    for (const t of [map, em]) { t.repeat.set(bs[0].bays || Math.max(2, Math.round(avg / 11)), floors); t.needsUpdate = true; }
     const im = new THREE.InstancedMesh(geo, mat, bs.length);
     bs.forEach((b, i) => {
       const h = b.floors * 10 + 3;

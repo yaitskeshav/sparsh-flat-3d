@@ -448,6 +448,36 @@ export const SFX = {
     if (ctx) startLoop(L);
   }),
 
+  // Film soundtrack: play logged cues through the same recipes into an offline buffer (no speakers involved).
+  // events: [{ t, kind, gain }] for one-shots, [{ t, loop: id, name, on, gain }] for sustained sounds.
+  renderOffline: async (events, seconds, sampleRate = 48000) => {
+    const keep = { ctx, bus, noiseBuf, spatial };
+    const off = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+    ctx = off; spatial = false;
+    try {
+      noiseBuf = ctx.createBuffer(1, sampleRate * 2, sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      bus = gain(0.8);
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.25;
+      chain(bus, comp, gain(0.6), ctx.destination);
+      const open = new Map();
+      for (const e of events) {
+        if (e.kind && Object.prototype.hasOwnProperty.call(ONE, e.kind)) {
+          const v = { in: gain(e.gain ?? 1), end: 0, last: null }; v.in.connect(bus); const t = Math.max(0, e.t) + 0.003;
+          ONE[e.kind]((dt, o) => burst(v, 1, t + dt, o), (dt, o) => tone(v, 1, t + dt, o));
+        } else if (e.loop && e.on) {
+          if (open.has(e.loop) || !Object.prototype.hasOwnProperty.call(LOOPS, e.name)) continue;
+          const L = { S: [], g: gain(0) }; LOOPS[e.name](L.S, L.g); L.g.connect(bus);
+          L.g.gain.setValueAtTime(0, 0); L.g.gain.setTargetAtTime(e.gain ?? 1, Math.max(0, e.t), 0.08); open.set(e.loop, L);
+        } else if (e.loop) {
+          const L = open.get(e.loop); if (!L) continue;
+          L.g.gain.setTargetAtTime(0, e.t, 0.1); for (const src of L.S) { try { src.stop(e.t + 0.8); } catch (x) { /* already stopped */ } } open.delete(e.loop);
+        }
+      }
+      return await off.startRendering();
+    } finally { ctx = keep.ctx; bus = keep.bus; noiseBuf = keep.noiseBuf; spatial = keep.spatial; }
+  },
+
   // outdoor ambience on or off, leaving every other sound alone
   setAmbience: safe((on) => { ambMuted = !on; if (ctx && ambWanted) applyAmbient(); if (on) armTimers(); else clearTimers(); }),
 

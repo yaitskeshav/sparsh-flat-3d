@@ -20,6 +20,7 @@ const buildings = [
   B(-8, -125, 25, 14, 1, SHED), B(-8, -145, 25, 14, 1, SHED),                          // two sheds on the main road
   // Shree Hari Luxuria: finished 12-13 storey slabs, beige with white bands
   B(-40, -233, 35, 22, 13, BEIGE, 'Shree Hari Luxuria'), B(-76, -238, 20, 44, 13, BEIGE), B(-65, -288, 35, 22, 13, BEIGE), B(-28, -286, 20, 44, 12, BEIGE),
+  B(50, -1546, 72, 52, 2, '#eeeae0', 'DMart · Dindoli'),                               // big-box store 1.5 km south, off Dindoli-Kharvasa Road
   // east side of the main road: a shed and a strip of small shops
   B(52, 23, 13, 13, 1, SHED), B(55, 36, 8, 9, 1, OFFW), B(55, 47, 8, 9, 1, CREAM), B(55, 58, 8, 9, 1, GREY), B(55, 69, 8, 9, 1, OFFW),
 ];
@@ -45,7 +46,7 @@ const treeAreas = [
   T(R(170, 140, 310, 235), 70),                                                          // wooded farmstead north-east
   T(R(48, -328, 300, -112), 0, 30),                                                      // orchard grid south-east (30 ft spacing)
   T(R(-770, 30, -650, 150), 120),                                                        // Dindoli Flower Garden
-  T(R(-1300, -1300, 500, 1300), 520),                                                    // street and garden trees in the built-up areas
+  T(R(-1300, -1300, 500, 1300), 1500),                                                    // street and garden trees in the built-up areas
   T(R(300, -500, 1300, 300), 110),                                                       // field-edge trees in the farmland east
 ];
 const [fx] = P(0, 0), cx = 209;

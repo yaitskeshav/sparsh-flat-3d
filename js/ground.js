@@ -24,6 +24,21 @@ export function buildGround(site, M, towerG, TOWER, parked = []) {
   b.box(M.footpath, -5, 5, 0, 0.15, 27.3, 29.4);
   b.build(g);
   for (const [x0, x1] of [[-10.0, -3.3], [3.4, 10.0]]) { const gl = box(g, M.glass, x1 - x0, 8.6, 0.04, (x0 + x1) / 2, FH + 0.3, 27.18); gl.castShadow = false; gl.renderOrder = 3; gl.userData.keep = true; }
+  // automatic sliding glass doors across the entrance: they part as someone walks up, and slide back behind the fixed panes
+  const frontDoor = { k: 0, leaves: [] };
+  for (const sx of [-1, 1]) {
+    const lf = grp(g, sx * 1.6, FH, 27.08); lf.userData.keep = true;
+    const gl = box(lf, M.glass, 3.12, 8.72, 0.05, 0, 0.12, 0); gl.castShadow = false; gl.renderOrder = 3;
+    for (const y of [0.04, 8.8]) box(lf, M.alu, 3.2, 0.12, 0.09, 0, y, 0); for (const x of [-1.56, 1.56]) box(lf, M.alu, 0.08, 8.88, 0.09, x, 0.04, 0);
+    rbox(lf, M.steel, 0.07, 1.5, 0.16, -sx * 1.3, 3.5, 0, 0.02, 1);
+    frontDoor.leaves.push([lf, sx]);
+  }
+  frontDoor.tick = (dt, near) => {
+    const to = near ? 1 : 0, d = to - frontDoor.k; if (Math.abs(d) < 1e-4) return false;
+    frontDoor.k += Math.sign(d) * Math.min(Math.abs(d), dt / 1.1); const e = frontDoor.k * frontDoor.k * (3 - 2 * frontDoor.k);
+    for (const [lf, sx] of frontDoor.leaves) lf.position.x = sx * (1.6 + 3.1 * e);
+    return true;
+  };
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.5), new THREE.MeshBasicMaterial({ map: signTexture('TOWER C', { h: 170, spacing: 22 }), transparent: true })); sign.position.set(0, 10.6, 27.62); g.add(sign);
   // reception desk, waiting bench, planters, letter boxes
   const f = grp(g);
@@ -36,7 +51,7 @@ export function buildGround(site, M, towerG, TOWER, parked = []) {
   const lg = grp(g), glowM = new THREE.MeshBasicMaterial({ color: '#ffb061' });
   for (const z of [-3.25, 3.0]) {
     if (z < 0) { box(lg, M.steel, 0.06, 7, 1.65, 7.45, FH, z - 0.84); box(lg, M.steel, 0.06, 7, 1.65, 7.45, FH, z + 0.84); }
-    box(lg, M.black, 0.08, 7.3, 0.2, 7.44, FH, z - 1.8); box(lg, M.black, 0.08, 7.3, 0.2, 7.44, FH, z + 1.8); box(lg, M.black, 0.08, 0.3, 3.8, 7.44, FH + 7, z);
+    box(lg, M.black, 0.1, 7.34, 0.2, 7.42, FH, z - 1.86); box(lg, M.black, 0.1, 7.34, 0.2, 7.42, FH, z + 1.86); box(lg, M.black, 0.1, 0.3, 3.92, 7.42, FH + 7.04, z);      // proud of the cabin's own steel reveal, never in its planes
     if (z < 0) { const ind = box(lg, glowM, 0.04, 0.22, 0.6, 7.42, FH + 7.55, z); ind.castShadow = false; ind.userData.keep = true; }
   }
   box(lg, M.steel, 0.05, 0.7, 0.35, 7.44, FH + 3.6, -0.12);
@@ -83,6 +98,7 @@ export function buildGround(site, M, towerG, TOWER, parked = []) {
     },
     grassAt(x, z) { return x > 1 && x < 36 && z > 96.5 && z < 161 && !(x > 3 && x < 31.3 && z > 99.4 && z < 114.6) && !(x > 2.5 && x < 34.5 && z > 117.5 && z < 133); },
     spots: [S('Entry gate', 104, 214.9, 270), S('Tower C entrance', T.x, T.z + 36, 0), S('Lift lobby', T.x - 1, T.z + 4, 80), S('Parking', T.x - 30, T.z + 21, 300), S('Temple', 45, 107, 270), S('Play area', 43, 125, 270), S('Lawn', 43, 147, 270), S('Club house and gym', 52, 180, 262)],
+    frontDoor, doorAt: { x: T.x, z: T.z + 27.1 },
     liftGround: { x: T.x + 3.5, z: T.z + 3.0, yaw: 270 },      // where you stand after riding down
     liftFlat: { x: -3.4, z: -3.0, yaw: 110 },                    // flat-local feet, in the 11th-floor lobby facing the main door
   };

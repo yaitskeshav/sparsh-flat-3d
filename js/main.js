@@ -92,6 +92,7 @@ async function start() {
   const walk = { pos: F(15.8, 5.3, 8.6), yaw: Math.PI, pitch: -0.06, vel: new THREE.Vector3(), keys: new Set(), glide: null, zone: 'flat', gy: 0.3, shake: 0, lurch: 0 };
   const EYE = FLAT_ORIGIN.y * FT + 1.62, eyeY = () => walk.zone === 'ground' ? (walk.gy + 5.3) * FT : EYE;
   let lift = null;
+  const FILM = { on: false };          // true while the film director is stepping the app
   const onGround = () => st.mode === 'walk' && walk.zone === 'ground';
 
   /* ---------- post-processing ---------- */
@@ -520,6 +521,7 @@ async function start() {
   });
   LIFT_GATE.blocked = () => lift.blocked('11'); GR.gate.blocked = () => lift.blocked('G');
   ANIM.push(() => lift.tick());
+  ANIM.push(dt => GR.frontDoor.tick(dt, GR.frontDoor.hold || (onGround() && Math.hypot(walk.pos.x / FT - GR.doorAt.x, walk.pos.z / FT - GR.doorAt.z) < 12)));
   BUS.on((type, e) => { if (type !== 'lift') return; lastInput = performance.now(); if (e.call) lift.call(e.call); else if (e.press) lift.press(e.press); kick(4); });
 
   /* ---------- HUD wiring ---------- */
@@ -690,6 +692,7 @@ async function start() {
 
   /* ---------- resize and loop ---------- */
   function resize() {
+    if (FILM.on) return;
     const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), fitDpr(POWER[st.power])));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
@@ -719,6 +722,7 @@ async function start() {
   orbit.addEventListener('start', touch); orbit.addEventListener('end', touch);
   function frame(now) {
     requestAnimationFrame(frame);
+    if (FILM.on) return;                               // the director steps the app itself, one fixed frame at a time
     if (document.visibilityState === 'hidden') { clock.getDelta(); return; }
     const raw = clock.getDelta(), dt = Math.min(0.05, raw);
     const tweening = tickTweens(dt);
@@ -783,6 +787,36 @@ async function start() {
     for (const l of homeLights) l.visible = lightsLive;
     warmBusy = false; kick(2);
   }
+  /* ---------- film mode: a director (js/director.js, loaded with ?film) steps the app on a fixed clock ---------- */
+  const film = {
+    begin(w, h, shadow = 4096) {
+      FILM.on = true; st.auto = false; st.play = false; st.hl = false; setHover(null); orbit.enabled = false; cancelTween(camTween); walk.busy = false; walk.glide = null;
+      renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (composer) { composer.setPixelRatio(1); composer.setSize(w, h); }
+      const sh = sky.sun.shadow; if (sh.mapSize.x !== shadow) { sh.mapSize.set(shadow, shadow); if (sh.map) { sh.map.dispose(); sh.map = null; } } sh.needsUpdate = true; IA.dirty = true;
+    },
+    // one frame: advance everything by dt seconds, let the director place the camera, draw
+    step(dt, pose, draw = true) {
+      const now = performance.now();
+      tickTweens(dt); t += dt;
+      for (const f of ANIM) f(dt, t);
+      site.userData.tick(dt);
+      if (st.air) air.tick(dt, t);
+      if (rain.k > 0.01) { const far = st.mode === 'society' || st.mode === 'tower'; rain.tick(dt, t, camera, far ? 150 : 28, far ? 90 : 17, far ? 3.2 : 0.75); } else rain.lines.visible = false;
+      if (st.mode === 'walk') updateWalk(dt);
+      if (pose) pose(camera);
+      camera.updateMatrixWorld();
+      cullLights(); if (draw) updateProbe(now);
+      sky.dome.position.copy(camera.position);
+      if (IA.dirty) { IA.dirty = false; sky.sun.shadow.needsUpdate = true; for (const s of flat.userData.shadowSpots) s.shadow.needsUpdate = true; setFills(); probeDirty = true; }
+      if (sky.sun.shadow.needsUpdate) renderer.shadowMap.needsUpdate = true;
+      if (!draw) return;
+      if (st.fx && composer) composer.render(dt); else renderer.render(scene, camera);
+    },
+    frameShadows, zoneLight, relight, onGround, setBare, gotoRoom, get lift() { return lift; }, get composer() { return composer; }, get t() { return t; },
+    probe() { probeDirty = true; }, FILM,
+  };
+  if (new URLSearchParams(location.search).has('film')) import('./director.js').then(m => m.attach(window.__app, { THREE, FT, FLAT_ORIGIN, ROOMS, GR, IA, BUS, S, F, TOWER, ROOF_Y, SURVEY, surveyPt }));
   function warmSoon(ms = 900) { clearTimeout(warmT); warmT = setTimeout(warm, ms); }
   warmHook = warmSoon;
   try { if (composer) renderer.setRenderTarget(composer.readBuffer); for (const l of homeLights) l.visible = false; renderer.compile(scene, camera); for (const l of homeLights) l.visible = true; renderer.compile(scene, camera); renderer.setRenderTarget(null); } catch (e) { renderer.setRenderTarget(null); }
@@ -795,6 +829,6 @@ async function start() {
   dress(flat).then(() => { probeDirty = true; kick(30); warmSoon(); }).catch(e => console.warn('models', e));
   await pause();
   $('#loading').classList.add('done'); setTimeout(() => $('#loading')?.remove(), 900);
-  window.__app = { blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
+  window.__app = { film, orbit, blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
 }
 start().catch(e => { console.error(e); const m = document.querySelector('#loadMsg'); if (m) m.textContent = 'The model could not be built: ' + e.message; });
