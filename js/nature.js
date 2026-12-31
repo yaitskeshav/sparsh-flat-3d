@@ -46,7 +46,12 @@ function sprays(img) {
 function tree(seed, o) {
   const r = rng(seed), H = o.H * (0.9 + r() * 0.25), R = o.R, wood = [], limbs = [];
   const limb = (a, b, r0, r1, lvl, seg = 6) => {
-    const len = a.distanceTo(b), g = new THREE.CylinderGeometry(r1, r0, 1, seg, 1, true);
+    const len = a.distanceTo(b);
+    // distant trees keep the trunk and main boughs only: their twigs are thinner than a pixel, and were two thirds of
+    // every triangle the page drew. The twigs still exist as lines for the foliage to hang on.
+    if (o.lite && lvl >= 2) { limbs.push({ a, b, lvl, len }); return; }
+    if (o.lite) seg = lvl ? 3 : 5;
+    const g = new THREE.CylinderGeometry(r1, r0, 1, seg, 1, true);
     g.applyMatrix4(new THREE.Matrix4().compose(a.clone().lerp(b, 0.5), new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize()), V(1, len, 1)));
     const uv = g.attributes.uv, ku = Math.max(1, Math.round(r0 * 4)); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ku, uv.getY(i) * len / 3.5);
     wood.push(g); limbs.push({ a, b, lvl, len });
@@ -149,20 +154,28 @@ export function buildNature(site, M, { trees, palms, shrubs, lawns, focus = [70,
   const kinds = [
     { o: { kind: A, H: 8.5, R: 9.5, girth: 1.1, size: 1 }, mat: leafA }, { o: { kind: B, H: 9.5, R: 10.5, girth: 1.0, size: 1 }, mat: leafB },
     { o: { kind: A, H: 10.5, R: 8.2, girth: 0.9, size: 0.95 }, mat: leafA }, { o: { kind: B, H: 7.5, R: 9, girth: 0.85, size: 0.95 }, mat: leafB },
-    { o: { kind: far(A), H: 9, R: 9, girth: 1, size: 2.1 }, mat: leafA, far: true }, { o: { kind: far(B), H: 9, R: 9.5, girth: 1, size: 1.9 }, mat: leafB, far: true },
+    { o: { kind: far(A), H: 9, R: 9, girth: 1, size: 2.1, lite: true }, mat: leafA, far: true }, { o: { kind: far(B), H: 9, R: 9.5, girth: 1, size: 1.9, lite: true }, mat: leafB, far: true },
   ];
   const lists = kinds.map(() => []);
   trees.forEach((t, i) => { const near = Math.hypot(t[0] - focus[0], t[1] - focus[1]) < reach, k = near ? (i * 7 + (i >> 2)) % 4 : 4 + (i % 2); lists[k].push(t); });
   kinds.forEach((k, ki) => {
     const list = lists[ki]; if (!list.length) return;
-    const t = tree(31 + ki * 17, k.o), wood = new THREE.InstancedMesh(t.wood, M.trunk, list.length), leaves = new THREE.InstancedMesh(t.leaves, k.mat, list.length);
-    list.forEach(([x, z, sc], i) => {
+    const t = tree(31 + ki * 17, k.o);
+    const placed = list.map(([x, z, sc]) => {
       const s = sc * 1.25; dummy.position.set(x, 0, z); dummy.rotation.set(0, r() * 6.3, 0); dummy.scale.set(s * (0.92 + r() * 0.2), s * (0.9 + r() * 0.28), s * (0.92 + r() * 0.2)); dummy.updateMatrix();
-      wood.setMatrixAt(i, dummy.matrix); leaves.setMatrixAt(i, dummy.matrix); leaves.setColorAt(i, c.setHSL(0.24 + r() * 0.05, 0.25 + r() * 0.2, 0.82 + r() * 0.16));
+      return { m: dummy.matrix.clone(), c: new THREE.Color().setHSL(0.24 + r() * 0.05, 0.25 + r() * 0.2, 0.82 + r() * 0.16), x, z };
     });
-    wood.castShadow = leaves.castShadow = true; wood.receiveShadow = leaves.receiveShadow = !k.far; leaves.visible = false; leaves.userData.noAO = true;
-    for (const o of [wood, leaves]) { o.layers.set(1); o.userData.noPick = true; }          // layer 1: drawn, but skipped by picking rays and the reflection probe
-    site.add(wood, leaves); out.push(leaves);
+    // The distant trees are split into eight wedges around the society, so the wedges you are not facing are skipped
+    // whole; as one batch, every tree was drawn in every frame, even from inside the flat.
+    const groups = k.far ? [0, 1, 2, 3, 4, 5, 6, 7].map(w => placed.filter(q => (Math.floor((Math.atan2(q.z - focus[1], q.x - focus[0]) + Math.PI) / (Math.PI / 4)) & 7) === w)) : [placed];
+    for (const g of groups) {
+      if (!g.length) continue;
+      const wood = new THREE.InstancedMesh(t.wood, M.trunk, g.length), leaves = new THREE.InstancedMesh(t.leaves, k.mat, g.length);
+      g.forEach((q, i) => { wood.setMatrixAt(i, q.m); leaves.setMatrixAt(i, q.m); leaves.setColorAt(i, q.c); });
+      wood.castShadow = leaves.castShadow = true; wood.receiveShadow = leaves.receiveShadow = !k.far; leaves.visible = false; leaves.userData.noAO = true;
+      for (const o of [wood, leaves]) { o.layers.set(1); o.userData.noPick = true; o.computeBoundingSphere(); }   // layer 1: drawn, but skipped by picking rays and the reflection probe
+      site.add(wood, leaves); out.push(leaves);
+    }
   });
   // palms
   M.palmTrunk = new THREE.MeshStandardMaterial({ color: '#a39a8c', roughness: 0.95, envMapIntensity: 0.4 });

@@ -23,6 +23,18 @@ import { applyTextures } from './assets.js';
 import { dress } from './dress.js';
 import { TRUE_NORTH_OFFSET as NORTH, P as surveyPt, SURVEY } from './survey.js';
 
+// three.js works out the full surface response for every lamp at every pixel, including lamps whose light is exactly
+// zero there (out of range, outside a spot's cone, or switched off). With 36 lamps on, that made an evening frame take
+// 150 ms. Skipping the lamps that contribute nothing leaves the picture identical and does the work only where light falls.
+{
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const area = 'RE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const src = THREE.ShaderChunk.lights_fragment_begin;
+  if (src.includes(direct) && THREE.ShaderChunk.lights_pars_begin.includes('light.visible')) {
+    THREE.ShaderChunk.lights_fragment_begin = src.split(direct).join(`if ( directLight.visible ) { ${direct} }`).split(area).join(`if ( rectAreaLight.color != vec3( 0.0 ) ) { ${area} }`);
+  }
+}
+
 const $ = s => document.querySelector(s);
 const pause = () => new Promise(r => setTimeout(r, 20));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,7 +69,17 @@ async function start() {
   const flat = buildFlat(M);
   flat.position.set(FLAT_ORIGIN.x * FT, FLAT_ORIGIN.y * FT, FLAT_ORIGIN.z * FT); scene.add(flat);
   $('#loadMsg').textContent = 'Moving the furniture in…'; await pause();
+  const built = flat.children.length;
   const scenes = furnish(flat, M);
+  // Furniture and fittings go into one group, so the far overview can skip all of them at once: from across the society
+  // the flat is a few dozen pixels wide, yet every cushion and tap was drawn, twice a frame. Lamps stay outside the
+  // group: hiding a lamp would change the lamp count every shader is built for.
+  const detail = new THREE.Group(); detail.name = 'furnishings';
+  for (const o of flat.children.slice(built)) {
+    let lamp = false; o.traverse(c => { if (c.isLight) lamp = true; });
+    if (!lamp && (o.isMesh || o.isGroup)) detail.add(o);
+  }
+  flat.add(detail);
   const air = buildAir(flat); ANIM.push(buildAcBreeze(ACS, DEV));
   const GR = site.userData.ground, roofM = (ROOF_Y + 6) * FT;
   const rain = buildRain(scene, [[18.5, 18.3, 107.3, 78.0], [54.6, 104.5, 106.9, 201.6], [18.5, 228.2, 107.3, 287.9]].map(q => [q[0] * FT, q[1] * FT, q[2] * FT, q[3] * FT, roofM]));
@@ -106,6 +128,10 @@ async function start() {
     gtao = new GTAOPass(scene, camera, size.x, size.y);
     gtao.updateGtaoMaterial({ radius: 0.34, distanceExponent: 1.3, thickness: 0.5, scale: 1.25, samples: 16 }); gtao.blendIntensity = 1;
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    // Contact shading is soft by nature, so it is worked out at half resolution and stretched over the picture.
+    // At full size this one pass cost as much as drawing the whole scene (13 of 28 ms a frame at 3265 x 1837).
+    const aoSize = gtao.setSize.bind(gtao);
+    gtao.setSize = (w, h) => aoSize(Math.max(2, Math.ceil(w / 2)), Math.max(2, Math.ceil(h / 2)));
     if (typeof gtao.overrideVisibility === 'function') {
       const base = gtao.overrideVisibility.bind(gtao);
       gtao.overrideVisibility = function () { base(); for (const o of aoHide) o.visible = false; };
@@ -397,6 +423,7 @@ async function start() {
   }
   // rendering is on demand: `kick` owes a few frames, `touch` also restarts the idle timer
   let wake = 4, lastInput = performance.now();
+  let ema = 0, stepAt = 0, upAt = 0, upWait = 4000, upTrial = false, lowPr = 0, heavyPrev = false, skipAdapt = 0, emaN = 0, trial = null, hold = 20000, holdUntil = 0;     // frame-rate controller, see adapt()
   function kick(n = 2) { wake = Math.max(wake, n); }
   function touch() { lastInput = performance.now(); kick(3); }
   addEventListener('pointerdown', () => { touch(); SFX.unlock(); }, true);
@@ -570,10 +597,15 @@ async function start() {
   toggle('#flyBtn', 'flyWorks', on => { site.userData.fly.set(!on); flyLabel.textContent = on ? 'Flyover under construction' : 'Flyover'; IA.dirty = true; touch(); });
   toggle('#pathBtn', 'path', on => { pathG.visible = on && st.mode !== 'walk'; });
   function setPower(p) {
-    const P = POWER[p]; st.power = p; st.fx = P.fx && !!composer; if (warmHook) warmHook(400);
+    const P = POWER[p]; st.power = p;
+    // Battery saver draws straight to the screen and the other presets through the effects pipeline; each path needs its
+    // own build of every shader. Switching at once built them all in one frame (a freeze of a second or two), so the
+    // switch now waits for the background build.
+    const fx = P.fx && !!composer;
+    if (fx === st.fx || !warmHook) { st.fx = fx; fxWant = null; if (warmHook) warmHook(400); } else { fxWant = fx; warmHook(0); }
     document.querySelectorAll('#power [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
     $('#powerNote').textContent = P.note;
-    renderer.setPixelRatio(fitDpr(P));
+    renderer.setPixelRatio(fitDpr(P)); lowPr = 0; ema = 0; emaN = 0; upWait = 4000; trial = null; hold = 20000; holdUntil = 0;
     const sh = sky.sun.shadow; if (sh.mapSize.x !== P.shadow) { sh.mapSize.set(P.shadow, P.shadow); if (sh.map) { sh.map.dispose(); sh.map = null; } sh.needsUpdate = true; }
     resize(); touch();
   }
@@ -663,15 +695,28 @@ async function start() {
   // room around them (first-bounce light) and polished surfaces mirror the windows. Outdoor faces keep the sky.
   const glossK = new Map([[M.tile, 0.9], [M.marble, 0.9], [M.marbleL, 0.9], [M.granite, 0.9], [M.graniteW, 0.9], [M.screen, 1], [M.mirror, 1.3], [M.chrome, 1.2], [M.steel, 1], [M.brass, 1], [M.glassCab, 1]]);
   const outdoor = new Set([M.ext, M.extGrey, M.slabGrey, M.jali, M.deck, M.glass, M.glassRail, M.towerRail, M.concrete]);
-  let probePass = 0;
+  // The probe is refreshed only once things stop changing, and one cube face a frame. It used to be redrawn (six views
+  // of the whole flat) on nearly every frame of a door swinging or a lamp fading, which took 25 to 50 ms each time and
+  // was why the page dragged for a second after every click.
+  let probePass = 0, probeFace = -1, dirtyAt = 0, heavy = false;
   function updateProbe(now) {
-    if (!(probeDirty || probePass) || now - probeAt < (probePass ? 60 : 600) || st.mode === 'society' || st.mode === 'tower' || onGround()) return;
-    if (probeDirty) { probeDirty = false; probePass = 2; }
-    probePass--; probeAt = now;
+    if (st.mode === 'society' || st.mode === 'tower' || onGround()) return;
+    if (probeFace < 0) {
+      if (probeDirty) { probeDirty = false; probePass = 2; dirtyAt = now; }
+      if (!probePass) return;
+      // wait for the change to settle; if it runs on (the day playing through), refresh every second and a half anyway
+      if ((now - dirtyAt < 220 && now - probeAt < 1500) || now - probeAt < 150) return;
+      probePass--; probeFace = 0;
+    }
+    heavy = true;
+    if (probeCam.coordinateSystem !== renderer.coordinateSystem) { probeCam.coordinateSystem = renderer.coordinateSystem; probeCam.updateCoordinateSystem(); }
     const ceil = flat.userData.ceil, up = site.userData.towerC.upper, c0 = ceil.visible, u0 = up.visible, a0 = air.group.visible, p0 = pathG.visible;
     ceil.visible = true; up.visible = true; air.group.visible = false; pathG.visible = false;
-    probeCam.update(renderer, scene);
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(probeRT, probeFace, 0); renderer.render(scene, probeCam.children[probeFace]); renderer.setRenderTarget(prev);
     ceil.visible = c0; up.visible = u0; air.group.visible = a0; pathG.visible = p0;
+    if (++probeFace < 6) return;
+    probeFace = -1; probeAt = now;
     const rt = pmremIn.fromCubemap(probeRT.texture);
     flat.traverse(o => {
       const m = o.material;
@@ -682,11 +727,24 @@ async function start() {
     if (probeEnv) probeEnv.dispose();
     probeEnv = rt; kick(2);
   }
+  // A lamp that is off casts no shadow, so its shadow map is left alone until it is switched on (six maps were being
+  // redrawn on every frame of every animation, lit or not).
+  function refreshShadows() {
+    sky.sun.shadow.needsUpdate = true; heavy = true;
+    for (const s of flat.userData.shadowSpots) if (s.visible && s.intensity > 0.001) s.shadow.needsUpdate = true;
+  }
+  const flatMid = flat.localToWorld(new THREE.Vector3(22, 5, 13.6));
   const homeLights = []; flat.traverse(o => { if ((o.isPointLight || o.isSpotLight) && !o.userData.always) homeLights.push(o); });
-  let lightsLive = true, warmHook = null;
+  let lightsLive = true, warmHook = null, warmDue = false, warmGen = 0, wantAt = 0, fxWant = null;
   function cullLights() {
+    detail.visible = camera.position.distanceToSquared(flatMid) < 120 * 120;       // metres: closer than this, the furnishings are worth drawing
     let any = false; for (const id in DEV) if (DEV[id].on || DEV[id].k > 0.002) { any = true; break; }
-    if (any === lightsLive) return; lightsLive = any;
+    if (any === lightsLive) { wantAt = 0; return; }
+    // The "lamps on" shaders are built in the background after the page loads and each time a texture arrives. Until
+    // they are ready, switching a lamp on would build them all in one frame and freeze the page for about a second.
+    // So the lamp's light waits for them (two and a half seconds at most); its glow shows at once.
+    if (any && warmDue) { const now = performance.now(); if (!wantAt) { wantAt = now; warmSoon(0); } if (now - wantAt < 2500) { kick(2); return; } }
+    wantAt = 0; lightsLive = any;
     for (const l of homeLights) l.visible = any;
   }
 
@@ -695,7 +753,12 @@ async function start() {
     if (FILM.on) return;
     const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), fitDpr(POWER[st.power])));
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+    if (composer) {
+      // on a dense display two samples a pixel smooth edges as well as four do on a coarse one, for half the memory traffic
+      const n = renderer.getPixelRatio() >= 1.5 ? 2 : 4;
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) if (rt.samples !== n) { rt.samples = n; rt.dispose(); }
+      composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+    }
     kick(3);
   }
   addEventListener('resize', resize); resize();
@@ -707,16 +770,41 @@ async function start() {
   addEventListener('hashchange', () => { const k = Object.keys(MODES).find(q => MODES[q] === location.hash.slice(1)); if (k && k !== st.mode) setMode(k); });
 
   const rose = $('#rose'), dirEls = [...document.querySelectorAll('#compass .dir')], dir = new THREE.Vector3(), clock = new THREE.Clock();
-  let t = 0, airT = 0, slow = 0, fast = 0, lastDraw = 0, sndT = 0;
-  // if frames run long while drawing continuously, step the resolution down, then drop the soft-shadow pass
-  function adapt(raw) {
-    if (raw > 0.25) return;
-    if (raw > 0.05) slow += raw; else { fast += raw; if (fast > 4) { slow = 0; fast = 0; } }
-    if (slow < 2.5) return;
-    slow = 0; fast = 0;
-    const pr = renderer.getPixelRatio();
-    if (pr > 1.01) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); }
-    else if (st.fx) { st.fx = false; }
+  let t = 0, airT = 0, lastDraw = 0, sndT = 0;
+  // Hold a steady 60 frames a second by trading sharpness for it. While frames are drawn back to back and they run
+  // long, the picture is drawn a little coarser; when there is headroom it is sharpened again. (Before, the resolution
+  // only ever stepped down, and only after frames had run over 50 ms for seconds.)
+  // Changing resolution rebuilds the drawing buffers, which itself costs a long frame (20 to 60 ms), so steps are rare
+  // and deliberate:
+  // - frames that also redrew shadows or reflections are not counted, since resolution is not what made them slow;
+  // - a browser may cap a page at 30 frames a second (low power mode, a background or embedded page), so every step
+  //   down is a trial: if two steps bring no faster frames, the resolution goes back and is left alone for a while.
+  const topPr = () => fitDpr(POWER[st.power]);
+  const setPr = pr => { renderer.setPixelRatio(pr); resize(); skipAdapt = 3; ema = 0; emaN = 0; };
+  function adapt(raw, now) {
+    const busy = heavy || heavyPrev; heavyPrev = heavy; heavy = false;
+    if (skipAdapt > 0) { skipAdapt--; return; }         // frames drawn only because the resolution just changed
+    if (busy || raw > 0.25) return;                     // extra work, or a stall (tab switch, shader build): says nothing about the drawing rate
+    const top = topPr(), floor = Math.max(0.6, top * 0.55), pr = renderer.getPixelRatio();
+    const ms = raw * 1000; ema = ema ? ema + (ms - ema) * 0.1 : ms;
+    if (++emaN < 30 || now - stepAt < 1000) return;     // decide on a steady reading, never on one long frame
+    if (trial && ema < trial.ema * 0.85) trial = null;                              // the last step down bought time: keep it
+    if (trial && trial.steps >= 2) {                                                // two steps and no faster: resolution is not what holds the rate back
+      lowPr = trial.pr >= top - 0.02 ? 0 : trial.pr; setPr(trial.pr); trial = null;
+      holdUntil = now + hold; hold = Math.min(120000, hold * 2); stepAt = now; return;
+    }
+    if (ema > 19.5 && now > holdUntil) {
+      if (pr > floor + 0.01) {
+        if (upTrial && now - upAt < 6000) upWait = Math.min(60000, upWait * 2);     // the last step up did not hold: wait longer before trying again
+        upTrial = false;
+        if (trial) trial.steps++; else trial = { pr, ema, steps: 1 };
+        lowPr = Math.max(floor, pr * (ema > 28 ? 0.76 : 0.88)); setPr(lowPr);
+      } else { trial = null; if (st.fx && ema > 30) st.fx = false; }                // already at the coarsest picture: drop the soft-shadow pass
+      stepAt = now;
+    } else if (lowPr && !trial && ema < 17.3 && now - stepAt > upWait) {
+      const next = pr * 1.12; lowPr = next >= top - 0.02 ? 0 : next;
+      setPr(lowPr || top); stepAt = upAt = now; upTrial = true;
+    }
   }
   orbit.addEventListener('change', () => { kick(2); });
   orbit.addEventListener('start', touch); orbit.addEventListener('end', touch);
@@ -744,12 +832,11 @@ async function start() {
     // ambient motion alone is drawn at about 30 frames a second; nothing to show means nothing is drawn
     if (wake <= 0 && !(ambient && now - lastDraw > 30)) return;
     const continuous = wake > 0; wake = Math.max(0, wake - 1); lastDraw = now;
-    if (continuous) adapt(raw);
+    if (continuous) adapt(raw, now);
     sky.dome.position.copy(camera.position);
     site.userData.marker.userData.fill.material.opacity = 0.16 + 0.1 * Math.sin(t * 2.4);
     if (IA.dirty) {
-      IA.dirty = false; sky.sun.shadow.needsUpdate = true;
-      for (const s of flat.userData.shadowSpots) s.shadow.needsUpdate = true;
+      IA.dirty = false; refreshShadows();
       setFills(); probeDirty = true;
     }
     if (sky.sun.shadow.needsUpdate) renderer.shadowMap.needsUpdate = true;
@@ -763,12 +850,13 @@ async function start() {
   // and again whenever textures, models or the room reflections arrive and change what the shaders must contain.
   let warmT = 0, warmBusy = false;
   async function warm() {
-    if (warmBusy) { warmSoon(); return; } warmBusy = true;
+    if (warmBusy) { warmSoon(); return; } warmBusy = true; const gen = warmGen;
     try {
       // Shaders differ by where they draw: the effects pipeline draws into an off-screen target (no tone mapping there),
       // so the warm-up must be done with that same target bound or it builds variants that are never used.
-      const jobs = [], prev = renderer.getRenderTarget(), target = st.fx && composer ? composer.readBuffer : null;
-      renderer.setRenderTarget(target);
+      const fxOn = fxWant === null ? st.fx : fxWant;      // a quality preset that changes the drawing path waits here for its shaders
+      const jobs = [], prev = renderer.getRenderTarget(), target = fxOn && composer ? composer.readBuffer : null;
+      renderer.setRenderTarget(target); detail.visible = true;   // the furnishings are hidden in the far overview, and hidden things are skipped
       for (const state of [!lightsLive, lightsLive]) { for (const l of homeLights) l.visible = state; jobs.push(renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null)); }
       renderer.setRenderTarget(prev);
       for (const l of homeLights) l.visible = lightsLive;
@@ -777,7 +865,8 @@ async function start() {
       // The shadow pass and the ambient-shading pass build their own shaders per light state, and the shadow pass reads
       // the light counts of the frame before it, so it takes two frames for every variant to exist. Paying for them
       // here means the first lamp or TV you switch on has nothing left to build.
-      for (const l of homeLights) l.visible = true;
+      if (fxWant === fxOn) { st.fx = fxOn; fxWant = null; }
+      for (const l of homeLights) l.visible = true; detail.visible = true;
       for (let i = 0; i < 2; i++) {
         for (const sp of flat.userData.shadowSpots) sp.shadow.needsUpdate = true; sky.sun.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true;
         if (st.fx && composer) composer.render(0.016); else renderer.render(scene, camera);
@@ -785,7 +874,8 @@ async function start() {
       for (const l of homeLights) l.visible = lightsLive; IA.dirty = true;
     } catch (e) { /* only a warm-up */ }
     for (const l of homeLights) l.visible = lightsLive;
-    warmBusy = false; kick(2);
+    if (fxWant !== null && gen === warmGen) { st.fx = fxWant; fxWant = null; }
+    warmBusy = false; if (gen === warmGen) warmDue = false; kick(2);
   }
   /* ---------- film mode: a director (js/director.js, loaded with ?film) steps the app on a fixed clock ---------- */
   const film = {
@@ -808,7 +898,7 @@ async function start() {
       camera.updateMatrixWorld();
       cullLights(); if (draw) updateProbe(now);
       sky.dome.position.copy(camera.position);
-      if (IA.dirty) { IA.dirty = false; sky.sun.shadow.needsUpdate = true; for (const s of flat.userData.shadowSpots) s.shadow.needsUpdate = true; setFills(); probeDirty = true; }
+      if (IA.dirty) { IA.dirty = false; refreshShadows(); setFills(); probeDirty = true; }
       if (sky.sun.shadow.needsUpdate) renderer.shadowMap.needsUpdate = true;
       if (!draw) return;
       if (st.fx && composer) composer.render(dt); else renderer.render(scene, camera);
@@ -817,9 +907,9 @@ async function start() {
     probe() { probeDirty = true; }, FILM,
   };
   if (new URLSearchParams(location.search).has('film')) import('./director.js').then(m => m.attach(window.__app, { THREE, FT, FLAT_ORIGIN, ROOMS, GR, IA, BUS, S, F, TOWER, ROOF_Y, SURVEY, surveyPt }));
-  function warmSoon(ms = 900) { clearTimeout(warmT); warmT = setTimeout(warm, ms); }
+  function warmSoon(ms = 900) { warmDue = true; warmGen++; clearTimeout(warmT); warmT = setTimeout(warm, ms); }
   warmHook = warmSoon;
-  try { if (composer) renderer.setRenderTarget(composer.readBuffer); for (const l of homeLights) l.visible = false; renderer.compile(scene, camera); for (const l of homeLights) l.visible = true; renderer.compile(scene, camera); renderer.setRenderTarget(null); } catch (e) { renderer.setRenderTarget(null); }
+  try { if (composer) renderer.setRenderTarget(composer.readBuffer); detail.visible = true; for (const l of homeLights) l.visible = false; renderer.compile(scene, camera); for (const l of homeLights) l.visible = true; renderer.compile(scene, camera); renderer.setRenderTarget(null); } catch (e) { renderer.setRenderTarget(null); }
   setPower('balanced'); SFX.setVolume(+$('#vol').value);
   frame(performance.now());
   // photographic materials and scanned furniture arrive after the first frame and replace the drawn stand-ins
@@ -829,6 +919,6 @@ async function start() {
   dress(flat).then(() => { probeDirty = true; kick(30); warmSoon(); }).catch(e => console.warn('models', e));
   await pause();
   $('#loading').classList.add('done'); setTimeout(() => $('#loading')?.remove(), 900);
-  window.__app = { film, orbit, blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
+  window.__app = { fx: { get composer() { return composer; }, get gtao() { return gtao; }, get bloom() { return bloom; }, get outline() { return outline; }, adapt, probeNow: () => { probeDirty = true; probeAt = -1e9; updateProbe(performance.now()); } }, film, orbit, blocked, settle: () => { for (let i = 0; i < 80; i++) tickTweens(0.05); kick(4); }, SFX, setPower, kick, touch, st, setMode, scene, camera, renderer, flat, site, sky, DEV, setDev, applyTime, slider, walk, WINS, DOORS, air };
 }
 start().catch(e => { console.error(e); const m = document.querySelector('#loadMsg'); if (m) m.textContent = 'The model could not be built: ' + e.message; });
